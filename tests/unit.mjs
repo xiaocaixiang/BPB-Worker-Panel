@@ -24,8 +24,16 @@ writeFileSync(bundlePath, bundle.outputFiles[0].text);
 const mod = await import(pathToFileURL(bundlePath).href);
 const {
     init, setSettings, getSettings, validateSettings, extractProxyParams,
-    normalizeNAT64Prefix, convertIPv4ToNAT64IPv6, toRealityKey
+    normalizeNAT64Prefix, convertIPv4ToNAT64IPv6, toRealityKey, getURLConfigs
 } = mod;
+
+globalThis.fetch = async (url) => {
+    const u = new URL(String(url));
+    const Answer = u.searchParams.get('type') === 'A'
+        ? [{ type: 1, data: '104.16.1.1' }]
+        : [{ type: 28, data: '2606:4700:4700::1111' }];
+    return { json: async () => ({ Status: 0, Answer }) };
+};
 
 globalThis.EMBEDED_SETTINGS = {
     accID: 'acc', accEmail: 'a@b.com', apiToken: 'token',
@@ -37,11 +45,17 @@ globalThis.EMBEDED_SETTINGS = {
 };
 
 init(new Request('https://subtest.account.workers.dev/secret/panel'), {});
-const WARP = { get: async (key) => key === 'warpAccounts' ? [
+const WARP_ACCOUNTS = [
+    { privateKey: '4NyxMUme2zGv5r3QWI0hJBlNglm1J/thoCE55PK29G8=', publicKey: 'bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=', warpIPv6: '2606:4700:110:8fd2:11f3:8e67:11d4:3704/128', reserved: 'N16D' },
+    { privateKey: 'aPQwXZBOndL0km0Swo0ArDOoy3bjeZzTu+/d4YHxW04=', publicKey: 'bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=', warpIPv6: '2606:4700:110:859d:1029:4dfa:bf63:ff08/128', reserved: 'SmWi' }
+];
+const WARP = { get: async (key) => key === 'warpAccounts' ? WARP_ACCOUNTS : null, put: async () => { } };
+const UNUSED = { get: async (key) => key === 'warpAccounts' ? [
     { privateKey: '4NyxMUme2zGv5r3QWI0hJBlNglm1J/thoCE55PK29G8=', publicKey: 'bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=', warpIPv6: '2606:4700:110:8fd2:11f3:8e67:11d4:3704/128', reserved: 'N16D' },
     { privateKey: 'aPQwXZBOndL0km0Swo0ArDOoy3bjeZzTu+/d4YHxW04=', publicKey: 'bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=', warpIPv6: '2606:4700:110:859d:1029:4dfa:bf63:ff08/128', reserved: 'SmWi' }
 ] : null, put: async () => { } };
-setSettings({ kv: WARP });
+await setSettings({ kv: WARP });
+const DEFAULTS = { ...getSettings() };
 
 let failures = 0;
 let checks = 0;
@@ -104,6 +118,29 @@ check('vmess security', vmess.security, 'tls');
 const vless = extractProxyParams('vless://44444444-4444-4444-4444-444444444444@chain.example.com:443?type=ws&host=h&sni=s&path=%2Fvl%2Fxyz&encryption=none&flow=xtls-rprx-vision');
 check('vless path decoded', vless.path, '/vl/xyz');
 check('vless uuid', vless.uuid, '44444444-4444-4444-4444-444444444444');
+
+// ---------- Raw subscription ports per core ----------
+const rawLinks = async (app) => {
+    init(new Request(`https://subtest.account.workers.dev/secret/sub/raw?app=${app}`), {});
+    await setSettings({
+        kv: {
+            get: async (key) => key === 'warpAccounts' ? WARP_ACCOUNTS : { ...DEFAULTS, ports: [443, 80, 8443] },
+            put: async () => { }
+        }
+    });
+    const res = await getURLConfigs();
+    const text = Buffer.from(await res.text(), 'base64').toString('utf8');
+    return text.split('\n').filter(line => /^(vless|trojan):\/\//.test(line));
+};
+
+const xrayLinks = await rawLinks('xray');
+const singBoxLinks = await rawLinks('sing-box');
+check('xray raw links exist', xrayLinks.length > 0, true);
+check('xray raw links are always encrypted', xrayLinks.every(link => new URL(link).searchParams.get('security') === 'tls'), true);
+check('xray raw links skip non TLS ports', xrayLinks.every(link => new URL(link).port !== '80'), true);
+check('xray raw links keep TLS ports', xrayLinks.every(link => ['443', '8443'].includes(new URL(link).port)), true);
+check('sing-box raw links still use http ports', singBoxLinks.some(link => new URL(link).port === '80'), true);
+check('sing-box raw links mark plaintext transport', singBoxLinks.some(link => new URL(link).searchParams.get('security') === 'none'), true);
 
 // ---------- validators ----------
 const base = { ...getSettings() };

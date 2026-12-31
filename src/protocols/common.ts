@@ -57,13 +57,13 @@ export async function handleTCPOutBound(
 
             log(`direct connection failed, trying to generate dynamic prefix for ${addressRemote}`);
             const prefix = getRandomValue(prefixList);
-            const dynamicProxyIP = await getDynamicProxyIP(addressRemote, prefix);
+            const dynamicProxyIP = await getDynamicProxyIP(addressRemote, prefix, log);
 
             if (dynamicProxyIP) {
                 addressRemote = dynamicProxyIP;
             } else {
-                log(`invalid NAT64 prefix: ${prefix}`);
-                webSocket.close(1011, 'Retry connection failed: Invalid Prefix');
+                webSocket.close(1011, 'Retry connection failed: NAT64 Prefix Error');
+                return;
             }
         }
 
@@ -213,19 +213,28 @@ export function safeCloseWebSocket(socket: WebSocket) {
     }
 }
 
-async function getDynamicProxyIP(address: string, prefix: string) {
+// Never throws: a DNS failure must close the WebSocket, not reject retry() outside its try block.
+async function getDynamicProxyIP(address: string, prefix: string, log: Function): Promise<string | undefined> {
     let finalAddress = address;
 
     if (!isIPv4(address)) {
-        const { ipv4 } = await resolveDNS(address, true);
+        try {
+            const { ipv4 } = await resolveDNS(address, true);
+            if (!ipv4.length) {
+                log(`Unable to find an IPv4 record for ${address}`);
+                return undefined;
+            }
 
-        if (ipv4.length) {
             finalAddress = ipv4[0];
-        } else {
-            throw new Error('Unable to find IPv4 in DNS records');
+        } catch (error) {
+            log(`DNS lookup failed for ${address}: ${safeError(error)}`);
+            return undefined;
         }
     }
 
-    return convertIPv4ToNAT64IPv6(finalAddress, prefix);
+    const converted = convertIPv4ToNAT64IPv6(finalAddress, prefix);
+    if (!converted) log(`Invalid NAT64 prefix: ${prefix}`);
+
+    return converted;
 }
 

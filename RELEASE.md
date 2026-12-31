@@ -1,6 +1,8 @@
-# 🛠 Fork patch release v5.1.2 (BPB v5.1.1 based)
+# Fork patch release v5.1.2 (BPB v5.1.1 based)
 
-## Xray-core >= 26.12.22 compatibility
+Everything below is what this fork changes on top of upstream BPB Panel v5.1.1.
+
+## Xray-core >= 26.11.9 / 26.12.22 compatibility
 
 Xray removed the nested outbound formats, so every downloaded/subscription Xray config failed to start with:
 `The feature VLESS outbound "settings.vnext" has been removed and migrated to flat "settings"`.
@@ -11,7 +13,25 @@ Xray removed the nested outbound formats, so every downloaded/subscription Xray 
   Xray >= 26.7 rejects the classic `base64` form with `invalid "password"`.
 - `freedom.domainStrategy` is also set as `streamSettings.sockopt.domainStrategy`, which is where new cores migrate it.
 - Added `tests/xray-compat.mjs`, which generates every panel Xray config and validates each one with a real Xray binary
-  (`XRAY_BIN=./xray node tests/xray-compat.mjs`).
+  (`XRAY_BIN=./xray node tests/xray-compat.mjs`). Current result: 167 configs, 0 rejected by Xray 26.12.31.
+
+## Plaintext ports are no longer offered to Xray clients
+
+Xray >= 26.11.9 rejects an unencrypted VLESS / Trojan outbound to a public address
+(`vless without TLS ... is prohibited`), which made every config built on ports 80 / 8080 / 2052 ... unusable.
+
+- Xray JSON configs and the Xray Raw subscription now contain TLS ports only (plus your upstream proxy).
+- The sing-box and clash subscriptions keep the HTTP ports, because those cores still accept them.
+- Nothing to configure: a port that cannot work in a core is simply not offered for that core.
+
+## Panel self update now uses this fork
+
+- Added the `_update_repo_` global, and the "Update panel" button / `worker.js` download now come from
+  `xiaocaixiang/BPB-Worker-Panel` releases instead of upstream, so the patched build is not silently replaced
+  by an unpatched one. The version check reads this fork `package.json`.
+- Releases are published automatically: pushing a `v<version>` tag (or running the Build and Release workflow
+  manually) builds `worker.js` and creates the GitHub release. The fork had no release before, which is why
+  the install scripts and the panel update could not download anything.
 
 ## Settings fixes
 
@@ -22,6 +42,8 @@ Xray removed the nested outbound formats, so every downloaded/subscription Xray 
 - A failed script re-deploy is reported as a warning; the KV part of the settings is still saved.
 - Missing/undefined list settings can no longer crash validation or the panel UI, so one bad field no longer blocks saving.
 - Upgrading inside the same major version keeps existing settings instead of resetting them.
+- The NAT64 fallback path no longer leaves an unhandled rejection when the target domain has no IPv4 record:
+  the connection is closed with a clear log message instead.
 
 ## Chain proxy fixes
 
@@ -30,15 +52,23 @@ Xray removed the nested outbound formats, so every downloaded/subscription Xray 
 - `vmess://` chain links are read from the raw link, because URL parsing lower-cases the host and corrupts Base64.
 - Invalid chain links now produce a validation error instead of a 500 response.
 
-## Remaining client side limitations (found by the config test, not fixable in the panel)
+## Deprecation warnings: what is intentionally kept
 
-- Xray refuses plaintext VLESS / Trojan outbounds to a public address since 26.11.9
-  (`vless without TLS ... is prohibited`). Configs generated for HTTP ports such as 80 / 8080 fail to load in
-  Xray based clients, so select a TLS port for v2rayN / MahsaNG, or use the sing-box / clash subscription.
-- `geosite:malware`, `geosite:phishing` and `geosite:cryptominers` do not exist in the geosite.dat shipped by
-  Xray itself, so enabling those blocking switches breaks config loading unless the client ships a geo data file
-  containing them (v2rayN / MahsaNG usually do).
-- Xray now warns that WebSocket transport, the `blackhole` outbound and Trojan are deprecated.
+New Xray cores print these warnings. They are warnings, not errors, and each one is kept on purpose:
+
+- **WebSocket transport** (`migrate to XHTTP H2 & H3`): the Worker only implements the WebSocket protocol, and a
+  Cloudflare Worker cannot answer the raw HTTP upgrade / stream that Xray xhttp expects. The client configs
+  cannot be switched to xhttp until the Worker implements it, so ws stays.
+- **`blackhole` outbound** (`migrate to freedom with a blocking firewall rule`): the `sockopt.firewall` field does
+  not exist in Xray 25.x / 26.0 - 26.2, and an unknown field is ignored, so migrating would silently stop blocking
+  ads, malware and blocked rules on older cores. `blackhole` still works everywhere.
+- **Trojan** (`migrate to VLESS`): still fully supported by the Worker, and old subscriptions keep using it.
+  If you want it gone, uncheck Trojan in the panel Protocol settings and update your subscriptions.
+- **`freedom.domainStrategy` / legacy `mux`**: both are emitted together with their new form, because older cores
+  do not understand the new one. Xray migrates or ignores them; the warning is cosmetic.
+- **`geosite:malware` / `phishing` / `cryptominers`**: these categories are missing from the geosite.dat shipped by
+  Xray itself, and a missing category makes the whole config fail to load. They are only used when you turn the
+  corresponding Block rules on (off by default), and the panel now shows a tooltip about that requirement.
 
 # 🎉 BPB Next Generation
 

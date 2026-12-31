@@ -23,6 +23,8 @@ Object.assign(globalThis, {
     _project_: atob('QlBC'),
     _project_SM_: atob('YnBi'),
     _repo_: atob('aHR0cHM6Ly9naXRodWIuY29tL2JpYS1wYWluLWJhY2hlL0JQQi1Xb3JrZXItUGFuZWw='),
+    // This fork publishes the patched builds, so the panel self update must come from it.
+    _update_repo_: atob('aHR0cHM6Ly9naXRodWIuY29tL3hpYW9jYWl4aWFuZy9CUEItV29ya2VyLVBhbmVs'),
     _wizard_repo_: atob('aHR0cHM6Ly9naXRodWIuY29tL2JpYS1wYWluLWJhY2hlL0JQQi1XaXphcmQ='),
     _website_: atob('aHR0cHM6Ly9iaWEtcGFpbi1iYWNoZS5naXRodWIuaW8vQlBCLVdvcmtlci1QYW5lbC8='),
     _public_proxy_ip_: atob('YnBiLnlvdXNlZi5pc2VnYXJvLmNvbQ=='),

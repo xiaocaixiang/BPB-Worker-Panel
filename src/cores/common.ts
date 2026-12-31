@@ -68,9 +68,12 @@ export async function getURLConfigs() {
     let proxyIndex = 1;
     const domains = [mainDomain].concatIf(!!customDomain, customDomain);
     const protocols = getProtocols();
+    // Same Xray restriction as in the xray JSON configs: plaintext ws to a public address is
+    // refused by Xray >= 26.11.9, while sing-box still accepts it, so only xray clients get TLS ports.
+    const isXrayClient = client === 'xray';
 
     for (const domain of domains) {
-        const totalPorts = ports.filter(port => domain.endsWith('workers.dev') || isHttps(port));
+        const totalPorts = ports.filter(port => isHttps(port) || (domain.endsWith('workers.dev') && !isXrayClient));
         const addrs = await getConfigAddresses(domain, false);
         if (upstreamServer && upstreamPort) {
             totalPorts.unshift(upstreamPort);

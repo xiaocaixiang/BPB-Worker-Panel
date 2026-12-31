@@ -222,7 +222,7 @@ for (const scenario of scenarios) {
         results.push({
             scenario: scenario.name,
             config: config.remarks ?? pathDirname(file),
-            ok: run.status === 0 || isGeoIssue || isCorePolicy,
+            ok: run.status === 0 || isGeoIssue,
             geo: isGeoIssue,
             policy: isCorePolicy,
             message: failure
@@ -244,7 +244,9 @@ for (const [warning, count] of warningsCounter) console.log(`  x${count}: ${warn
 
 const policyIssues = results.filter(r => r.policy);
 if (policyIssues.length) {
-    console.log(`\nRejected by Xray policy (plaintext VLESS/Trojan to a public address, ${policyIssues.length} configs):\n  use a TLS port for Xray based clients, or the sing-box/clash subscriptions.`);
+    console.log(`\nFAIL: ${policyIssues.length} config(s) use plaintext VLESS/Trojan towards a public address,`);
+    console.log('which Xray >= 26.11.9 refuses to load. Such ports must not reach Xray configs.');
+    for (const r of policyIssues) console.log(`  [r.${r.scenario}] ${r.config}`);
 }
 
 if (geoIssues.length) {

@@ -5,6 +5,13 @@ permissions:
 
 on:
   workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -14,12 +21,22 @@ jobs:
       - name: Check out the code
         uses: actions/checkout@v4
 
-      - name: Get release version
-        id: get_version
-        run: echo "version=$(jq -r .version package.json)" >> $GITHUB_OUTPUT
+      - name: Resolve release tag
+        id: tag
+        run: |
+          version="$(jq -r .version package.json)"
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+              if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+                  echo "Tag ${GITHUB_REF_NAME} does not match package.json version v${version}." >&2
+                  exit 1
+              fi
+              echo "TAG=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+              echo "TAG=v${version}" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Check release version
-        run: echo "Release version is ${{ steps.get_version.outputs.version }}"
+        run: echo "Release version is ${{ steps.tag.outputs.TAG }}"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -50,11 +67,11 @@ jobs:
         with:
           repo_token: ${{ secrets.GITHUB_TOKEN }}
           file: dist/*
-          tag: v${{ steps.get_version.outputs.version }}
-          release_name: Release v${{ steps.get_version.outputs.version }}
+          tag: ${{ steps.tag.outputs.TAG }}
+          release_name: Release ${{ steps.tag.outputs.TAG }}
           overwrite: true
           file_glob: true
-          prerelease: ${{ github.ref != 'refs/heads/main' }}
-          promote: ${{ github.ref == 'refs/heads/main' }}
-          make_latest: ${{ github.ref == 'refs/heads/main' }}
+          prerelease: ${{ contains(steps.tag.outputs.TAG, '-') }}
+          promote: ${{ !contains(steps.tag.outputs.TAG, '-') }}
+          make_latest: ${{ !contains(steps.tag.outputs.TAG, '-') }}
           body: ${{ steps.read_release.outputs.RELEASE_BODY }}

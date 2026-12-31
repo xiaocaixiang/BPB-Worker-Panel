@@ -282,7 +282,9 @@ export async function getXrCustomConfigs(isFragment: boolean): Promise<Response>
         let totalHosts: string[] = [];
         const proxies: Outbound[] = [];
         const chains: Outbound[] = [];
-        const totalPorts = ports.filter(port => !isFragment && domain.endsWith('workers.dev') || isHttps(port));
+        // Xray rejects unencrypted VLESS/Trojan outbounds to a public address, so non TLS ports
+        // (80, 8080, 2052...) can only be offered to cores that still accept them.
+        const totalPorts = ports.filter(port => isHttps(port));
         const hosts = await getConfigAddresses(domain, isFragment);
         
         if (upstreamServer && upstreamPort && !isFragment) {

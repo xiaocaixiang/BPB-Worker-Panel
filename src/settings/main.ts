@@ -102,7 +102,7 @@ export async function buildScript(upgradePanel: boolean, settings?: MainSettings
     let script = '';
 
     if (!settings) {
-        const source = `${_repo_}/releases/latest/download/worker.js`;
+        const source = `${_update_repo_}/releases/latest/download/worker.js`;
         const res = await fetch(source);
         script = await res.text();
         settings = getSettings();
