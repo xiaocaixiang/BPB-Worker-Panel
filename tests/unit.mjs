@@ -24,7 +24,7 @@ writeFileSync(bundlePath, bundle.outputFiles[0].text);
 const mod = await import(pathToFileURL(bundlePath).href);
 const {
     init, setSettings, getSettings, validateSettings, extractProxyParams,
-    normalizeNAT64Prefix, convertIPv4ToNAT64IPv6
+    normalizeNAT64Prefix, convertIPv4ToNAT64IPv6, toRealityKey
 } = mod;
 
 globalThis.EMBEDED_SETTINGS = {
@@ -71,6 +71,11 @@ check('nat64 convert cidr', convertIPv4ToNAT64IPv6('1.1.1.1', '64:ff9b::/96'), '
 check('nat64 convert bad ipv4', convertIPv4ToNAT64IPv6('1.1.1.256', '64:ff9b::'), undefined);
 check('nat64 convert domain', convertIPv4ToNAT64IPv6('example.com', '64:ff9b::'), undefined);
 check('nat64 convert bad prefix', convertIPv4ToNAT64IPv6('1.1.1.1', 'garbage'), undefined);
+
+// ---------- REALITY public key ----------
+check('reality key from classic base64', toRealityKey('bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo='), 'bmXOC-F1FxEMF9dyiK2H5_1SUtzH0JuVo51h2wPfgyo');
+check('reality key already url safe', toRealityKey('RSa6n5MsGz4Yxh7dH7b9F43--svLZ8U_TBB47aU7Y3E'), 'RSa6n5MsGz4Yxh7dH7b9F43--svLZ8U_TBB47aU7Y3E');
+check('reality key trims spaces', toRealityKey('  AbC='), 'AbC');
 
 // ---------- chain proxy parsing ----------
 const b64 = (s) => Buffer.from(s).toString('base64');

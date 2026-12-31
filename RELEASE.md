@@ -7,6 +7,8 @@ Xray removed the nested outbound formats, so every downloaded/subscription Xray 
 
 - All Xray outbounds are now generated in the flat form (VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP).
 - Chain proxy multiplexing is emitted as `settings.multiplex` (new cores) next to the legacy `mux` (older cores).
+- REALITY chain proxies: the `pbk` of a vless:// link is normalized to URL safe Base64 without padding, because
+  Xray >= 26.7 rejects the classic `base64` form with `invalid "password"`.
 - `freedom.domainStrategy` is also set as `streamSettings.sockopt.domainStrategy`, which is where new cores migrate it.
 - Added `tests/xray-compat.mjs`, which generates every panel Xray config and validates each one with a real Xray binary
   (`XRAY_BIN=./xray node tests/xray-compat.mjs`).
@@ -27,6 +29,16 @@ Xray removed the nested outbound formats, so every downloaded/subscription Xray 
   (userinfo was percent-encoded, `%3D` broke the decode).
 - `vmess://` chain links are read from the raw link, because URL parsing lower-cases the host and corrupts Base64.
 - Invalid chain links now produce a validation error instead of a 500 response.
+
+## Remaining client side limitations (found by the config test, not fixable in the panel)
+
+- Xray refuses plaintext VLESS / Trojan outbounds to a public address since 26.11.9
+  (`vless without TLS ... is prohibited`). Configs generated for HTTP ports such as 80 / 8080 fail to load in
+  Xray based clients, so select a TLS port for v2rayN / MahsaNG, or use the sing-box / clash subscription.
+- `geosite:malware`, `geosite:phishing` and `geosite:cryptominers` do not exist in the geosite.dat shipped by
+  Xray itself, so enabling those blocking switches breaks config loading unless the client ships a geo data file
+  containing them (v2rayN / MahsaNG usually do).
+- Xray now warns that WebSocket transport, the `blackhole` outbound and Trojan are deprecated.
 
 # 🎉 BPB Next Generation
 

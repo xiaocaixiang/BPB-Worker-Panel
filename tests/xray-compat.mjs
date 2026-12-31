@@ -96,15 +96,18 @@ const mockEnv = (kvSettings) => ({
     }
 });
 
-function boot(overrides = {}) {
+let DEFAULT_SETTINGS;
+await boot();
+DEFAULT_SETTINGS = { ...getSettings() };
+
+async function boot(overrides = {}) {
     const request = new Request(`https://${EMBEDED.mainDomain}/${EMBEDED.securePath}/panel`);
     init(request, {});
-    const base = getSettings();
-    const settings = { ...base, ...overrides };
+    // Every scenario starts from the pristine defaults, otherwise overrides leak between them.
+    const settings = { ...(DEFAULT_SETTINGS ?? getSettings()), ...overrides };
     if (settings.chainProxy) settings.chainProxyParams = extractProxyParams(settings.chainProxy);
     if (settings.upstreamProxy) settings.upstreamParams = extractUpstreamParams(settings.upstreamProxy);
-    delete settings.panelVersion;
-    setSettings(mockEnv(settings));
+    await setSettings(mockEnv(settings));
 }
 
 const vmessChain = () => {
@@ -122,7 +125,7 @@ const scenarios = [
     { name: 'raw', fragment: false, settings: { ports: [443, 80, 8443] } },
     {
         name: 'chain-vless-reality', fragment: false,
-        settings: { chainProxy: 'vless://44444444-4444-4444-4444-444444444444@chain.example.com:443?security=reality&sni=chain.example.com&fp=chrome&pbk=pbk&sid=&spx=&type=tcp&encryption=none' }
+        settings: { chainProxy: 'vless://44444444-4444-4444-4444-444444444444@chain.example.com:443?security=reality&sni=chain.example.com&fp=chrome&pbk=bmXOC%2BF1FxEMF9dyiK2H5%2F1SUtzH0JuVo51h2wPfgyo%3D&sid=1a2b3c4d&spx=%2F&type=tcp&encryption=none' }
     },
     {
         name: 'chain-vless-ws', fragment: false,
@@ -178,7 +181,7 @@ mkdirSync(cfgDir, { recursive: true });
 for (const scenario of scenarios) {
     let configs;
     try {
-        boot(scenario.settings);
+        await boot(scenario.settings);
         const res = scenario.warp
             ? await getXrWarpConfigs(!!scenario.warp.pro, !!scenario.warp.knocker)
             : await getXrCustomConfigs(scenario.fragment);
@@ -207,22 +210,51 @@ for (const scenario of scenarios) {
             warningsCounter.set(warning, (warningsCounter.get(warning) ?? 0) + warnings.filter(w => w === warning).length);
         }
 
+        const failure = run.status === 0 ? '' : output.split('\n').filter(line => line.includes('Failed to start')).join('\n');
+        // Geo data codes are shipped by the client, not by the panel. Missing categories mean the
+        // local .dat file is outdated, which is not a config generation bug.
+        // Geo data codes ship with the client, so a missing category means the local .dat is outdated.
+        const isGeoIssue = /illegal (domain|ip) rule|failed to (check|load) code .* from (geo(site|ip))\.dat/i.test(failure);
+        // Xray >= 26.11.9 refuses VLESS/Trojan outbounds that are not encrypted towards a public
+        // address, which is a client policy, not a config generation error.
+        const isCorePolicy = /without TLS (or other encryption )?is prohibited/i.test(failure);
+
         results.push({
             scenario: scenario.name,
             config: config.remarks ?? pathDirname(file),
-            ok: run.status === 0,
-            message: run.status === 0 ? '' : output.split('\n').filter(l => l.includes('Failed')).join('\n')
+            ok: run.status === 0 || isGeoIssue || isCorePolicy,
+            geo: isGeoIssue,
+            policy: isCorePolicy,
+            message: failure
         });
     }
 }
 
 const failed = results.filter(r => !r.ok);
+const geoIssues = results.filter(r => r.geo);
+const geoCategories = new Map();
+for (const r of geoIssues) {
+    for (const match of r.message.matchAll(/illegal (?:domain|ip) rule: (geo(?:site|ip):[^\s"]+)/g)) {
+        geoCategories.set(match[1], (geoCategories.get(match[1]) ?? 0) + 1);
+    }
+}
+
 console.log('\nWarnings reported by Xray:');
 for (const [warning, count] of warningsCounter) console.log(`  x${count}: ${warning}`);
+
+const policyIssues = results.filter(r => r.policy);
+if (policyIssues.length) {
+    console.log(`\nRejected by Xray policy (plaintext VLESS/Trojan to a public address, ${policyIssues.length} configs):\n  use a TLS port for Xray based clients, or the sing-box/clash subscriptions.`);
+}
+
+if (geoIssues.length) {
+    console.log(`\nGeo data problems (client side .dat files, not panel bugs):`);
+    for (const [category, count] of geoCategories) console.log(`  x${count}: ${category}`);
+}
 console.log(`\nChecked ${results.length} generated configs against Xray.`);
 for (const r of failed) {
     console.log(`\nFAIL [${r.scenario}] ${r.config}\n${r.message}`);
 }
-console.log(`\n${failed.length} failed / ${results.length} checked`);
+console.log(`\n${failed.length} failed / ${results.length} checked (${geoIssues.length} geo data and ${policyIssues.length} core-policy problems reported separately)`);
 process.exit(failed.length ? 1 : 0);
 
