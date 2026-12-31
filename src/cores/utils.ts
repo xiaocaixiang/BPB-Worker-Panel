@@ -296,6 +296,19 @@ export function parseHostPort(input: string, brackets?: boolean): { host: string
     return { host, port };
 }
 
+// Xray and sing-box both decode a REALITY public key as URL safe Base64 without padding, while
+// servers keep publishing the classic Base64 form inside their vless:// links.
+// Xray and sing-box both decode a REALITY public key as URL safe Base64 without padding,
+// while servers keep publishing the classic Base64 form inside their vless:// links.
+export function toRealityKey(publicKey: string): string {
+    const converted = (publicKey ?? '').trim().replaceAll('+', '-').replaceAll('/', '_');
+    let end = converted.length;
+
+    while (end > 0 && converted[end - 1] === '=') end--;
+
+    return converted.slice(0, end);
+}
+
 export function isHttps(port: number): boolean {
     const { httpsPorts } = getSettings();
     return httpsPorts.includes(port);

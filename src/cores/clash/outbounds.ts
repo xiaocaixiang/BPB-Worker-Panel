@@ -1,5 +1,5 @@
 import { WarpAccount } from '#types/settings';
-import { isHttps, generateWsPath, parseHostPort, selectSniHost, base64ToDecimal } from '@utils';
+import { isHttps, generateWsPath, parseHostPort, selectSniHost, base64ToDecimal, toRealityKey } from '@utils';
 import { getSettings } from '@settings';
 import {
     BaseOutbound,
@@ -130,7 +130,7 @@ export function buildWarpOutbound(
         'private-key': privateKey,
         'server': chain ? '162.159.192.1' : host,
         'port': chain ? 2408 : port,
-        'public-key': publicKey,
+        'public-key': toRealityKey(publicKey),
         'allowed-ips': ['0.0.0.0/0', '::/0'],
         'reserved': reservedBytes,
         'udp': true,
@@ -157,7 +157,7 @@ export function buildChainOutbound(): ChainOutbound | undefined {
             flow, security, type, sni, fp,
             host, path, alpn, pbk, sid,
             headerType, serviceName, aid,
-            encryption
+            encryption, mode, extra
         }
     } = getSettings();
 
@@ -166,7 +166,7 @@ export function buildChainOutbound(): ChainOutbound | undefined {
     const earlyData = ed ? +ed : undefined;
 
     const tls = buildTLS(protocol, security, false, sni || server, false, undefined, alpn, fp, pbk, sid);
-    const transport = buildTransport(type, headerType, path, host, serviceName, earlyData);
+    const transport = buildTransport(type, headerType, path, host, serviceName, earlyData, mode, extra);
 
     switch (protocol) {
         case 'http':
@@ -332,7 +332,16 @@ function buildTransport(
             };
 
         case 'xhttp':
-            const xhttpExtra: XhttpExtra = JSON.parse(decodeURIComponent(extra ?? '{}'));
+            // A chain link can omit "extra" or carry a malformed one; that must not break the config.
+            let parsedExtra: XhttpExtra = {};
+
+            try {
+                parsedExtra = extra ? JSON.parse(decodeURIComponent(extra)) : {};
+            } catch {
+                parsedExtra = {};
+            }
+
+            const xhttpExtra: XhttpExtra = parsedExtra;
             const { xPaddingBytes, xmux } = xhttpExtra;
             return {
                 'network': 'xhttp',

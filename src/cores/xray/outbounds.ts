@@ -5,7 +5,8 @@ import {
     isHttps,
     generateWsPath,
     toRange,
-    selectSniHost
+    selectSniHost,
+    toRealityKey
 } from '@utils';
 
 import {
@@ -407,13 +408,6 @@ function buildTlsSettings(
             : undefined
     }
 }
-
-// Xray decodes the REALITY public key as URL safe Base64 without padding, while servers keep
-// publishing the classic Base64 form inside their vless:// links, so the key is normalized.
-export function toRealityKey(publicKey: string): string {
-    return (publicKey ?? '').trim().replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
 function buildRealitySettings(
     serverName: string,
     fingerprint: Fingerprint,

@@ -1,4 +1,4 @@
-# Fork patch release v5.1.5 (BPB v5.1.1 based)
+# Fork patch release v5.1.6 (BPB v5.1.1 based)
 
 Everything below is what this fork changes on top of upstream BPB Panel v5.1.1.
 
@@ -15,7 +15,13 @@ Xray removed the nested outbound formats, so every downloaded/subscription Xray 
 - Added `tests/xray-compat.mjs`, which generates every panel Xray config and validates each one with a real Xray binary
   (`XRAY_BIN=./xray node tests/xray-compat.mjs`). Current result: 181 configs, 0 rejected by Xray 26.12.31.
 - Added `tests/singbox-compat.mjs` (`SINGBOX_BIN=./sing-box npm run test:singbox`), which validates every sing-box
-  config with a real sing-box core, plus CI jobs for both so this is checked on every release.
+  config with a real sing-box core (11 configs, all accepted by sing-box 1.14.13), plus CI jobs for both so this is
+  checked on every release.
+- Known sing-box deprecation, intentionally kept: `dns.independent_cache` is deprecated in sing-box 1.14 and is to
+  be removed in 1.16. Dropping it now would change DNS cache behaviour on the 1.12 / 1.13 clients this panel still
+  supports, so it stays until the minimum supported sing-box version is raised.
+- Not yet validated by a real core: the clash / Clash Meta configs (no headless clash runner wired up). The panel
+  still keeps the wider port list for sing-box and clash, which both accept plaintext outbounds.
 
 ## Plaintext ports are no longer offered to Xray clients
 
@@ -62,7 +68,13 @@ Xray >= 26.11.9 rejects an unencrypted VLESS / Trojan outbound to a public addre
 ## Chain proxy fixes
 
 - xhttp chain links keep their `extra` parameter (it was parsed out of the link and then dropped), and a
-  missing or malformed `extra` no longer throws while the subscription is generated.
+  missing or malformed `extra` no longer throws while the subscription is generated. The clash configs had the
+  same bug one level further: both `mode` and `extra` were dropped for chain proxies.
+- REALITY chain proxies in the sing-box and clash configs: the `pbk` of a vless:// link is normalized the same way
+  as for Xray, because sing-box also decodes it as URL safe Base64 without padding. Verified with sing-box 1.14.13:
+  with the classic Base64 key the config is refused (`decode public_key: illegal base64 data at input byte 5`),
+  after normalization it loads. The WireGuard peer key is deliberately left untouched (it is standard Base64).
+- `toRealityKey` moved to the shared core utils, since all three cores need it.
 - Saving panel settings writes the KV part first and only then re-deploys the script, so a failing re-deploy can
   no longer leave a background deployment running that the response reported as failed.
 

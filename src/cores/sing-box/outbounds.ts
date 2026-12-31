@@ -6,7 +6,8 @@ import {
     generateWsPath,
     parseHostPort,
     selectSniHost,
-    isDomain
+    isDomain,
+    toRealityKey
 } from '@utils';
 
 import {
@@ -262,7 +263,7 @@ function buildTLS(
         ...tls,
         reality: {
             enabled: true,
-            public_key: publicKey,
+            public_key: toRealityKey(publicKey),
             short_id: shortID
         }
     };
