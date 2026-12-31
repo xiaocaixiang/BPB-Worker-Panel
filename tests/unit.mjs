@@ -24,7 +24,7 @@ writeFileSync(bundlePath, bundle.outputFiles[0].text);
 const mod = await import(pathToFileURL(bundlePath).href);
 const {
     init, setSettings, getSettings, validateSettings, extractProxyParams,
-    normalizeNAT64Prefix, convertIPv4ToNAT64IPv6, toRealityKey, getURLConfigs
+    normalizeNAT64Prefix, convertIPv4ToNAT64IPv6, toRealityKey, getURLConfigs, getXrCustomConfigs
 } = mod;
 
 globalThis.fetch = async (url) => {
@@ -142,8 +142,48 @@ check('xray raw links keep TLS ports', xrayLinks.every(link => ['443', '8443'].i
 check('sing-box raw links still use http ports', singBoxLinks.some(link => new URL(link).port === '80'), true);
 check('sing-box raw links mark plaintext transport', singBoxLinks.some(link => new URL(link).searchParams.get('security') === 'none'), true);
 
+// ---------- Degenerate settings: no TLS port selected at all ----------
+const rawLinksWithPorts = async (app, ports) => {
+    init(new Request(`https://subtest.account.workers.dev/secret/sub/raw?app=${app}`), {});
+    await setSettings({
+        kv: {
+            get: async (key) => key === 'warpAccounts' ? WARP_ACCOUNTS : { ...DEFAULTS, ports },
+            put: async () => { }
+        }
+    });
+
+    const res = await getURLConfigs();
+    const text = Buffer.from(await res.text(), 'base64').toString('utf8');
+    return text.split('\n').filter(line => /^(vless|trojan):\/\//.test(line));
+};
+
+const TLS_PORTS = [443, 8443, 2053, 2083, 2087, 2096];
+const fallbackLinks = await rawLinksWithPorts('xray', [80, 8080]);
+check('xray raw subscription is never empty', fallbackLinks.length > 0, true);
+check('xray raw subscription falls back to TLS ports',
+    fallbackLinks.every(link => TLS_PORTS.includes(Number(new URL(link).port))), true);
+
+init(new Request('https://subtest.account.workers.dev/secret/sub/normal?app=xray'), {});
+await setSettings({
+    kv: {
+        get: async (key) => key === 'warpAccounts' ? WARP_ACCOUNTS : { ...DEFAULTS, ports: [80] },
+        put: async () => { }
+    }
+});
+
+const jsonConfigs = JSON.parse(await (await getXrCustomConfigs(false)).text());
+const proxyOutbounds = jsonConfigs
+    .flatMap(config => config.outbounds ?? [])
+    .filter(outbound => ['vless', 'trojan'].includes(outbound.protocol));
+check('xray config download is never empty', jsonConfigs.length > 0, true);
+check('xray configs never use a plaintext port',
+    proxyOutbounds.every(outbound => TLS_PORTS.includes(outbound.settings?.port)), true);
+check('sing-box keeps its wider port list',
+    (await rawLinksWithPorts('sing-box', [80, 8080])).some(link => new URL(link).port === '80'), true);
+
 // ---------- validators ----------
-const base = { ...getSettings() };
+// The port tests above changed the current settings, so validate against the captured defaults.
+const base = { ...DEFAULTS };
 const prefixError = validateSettings({ ...base, prefixes: ['64:ff9b::/96', '2a02:898:146:64::', '[2a02:898:146:64::]'] });
 check('valid prefixes accepted', prefixError, null);
 

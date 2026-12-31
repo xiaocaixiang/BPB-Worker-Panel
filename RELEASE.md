@@ -23,6 +23,8 @@ Xray >= 26.11.9 rejects an unencrypted VLESS / Trojan outbound to a public addre
 - Xray JSON configs and the Xray Raw subscription now contain TLS ports only (plus your upstream proxy).
 - The sing-box and clash subscriptions keep the HTTP ports, because those cores still accept them.
 - Nothing to configure: a port that cannot work in a core is simply not offered for that core.
+- If a settings entry selected HTTP ports only (older installs predate the "at least one TLS port" check), the
+  panel now falls back to the standard Cloudflare HTTPS ports instead of returning an empty subscription.
 
 ## Panel self update now uses this fork
 

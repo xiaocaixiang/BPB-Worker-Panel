@@ -266,6 +266,7 @@ export async function getXrCustomConfigs(isFragment: boolean): Promise<Response>
     const {
         chainProxy,
         ports,
+        httpsPorts,
         mainDomain,
         customDomain,
         upstreamParams: { upstreamServer, upstreamPort }
@@ -283,8 +284,11 @@ export async function getXrCustomConfigs(isFragment: boolean): Promise<Response>
         const proxies: Outbound[] = [];
         const chains: Outbound[] = [];
         // Xray rejects unencrypted VLESS/Trojan outbounds to a public address, so non TLS ports
-        // (80, 8080, 2052...) can only be offered to cores that still accept them.
-        const totalPorts = ports.filter(port => isHttps(port));
+        // (80, 8080, 2052...) are not offered to Xray at all.
+        const tlsPorts = ports.filter(port => isHttps(port));
+        // Settings saved by an older panel may select HTTP ports only, which would generate an
+        // empty download, so fall back to the standard Cloudflare HTTPS ports.
+        const totalPorts = tlsPorts.length ? tlsPorts : httpsPorts;
         const hosts = await getConfigAddresses(domain, isFragment);
         
         if (upstreamServer && upstreamPort && !isFragment) {

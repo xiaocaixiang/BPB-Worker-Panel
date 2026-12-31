@@ -73,7 +73,9 @@ export async function getURLConfigs() {
     const isXrayClient = client === 'xray';
 
     for (const domain of domains) {
-        const totalPorts = ports.filter(port => isHttps(port) || (domain.endsWith('workers.dev') && !isXrayClient));
+        const corePorts = ports.filter(port => isHttps(port) || (domain.endsWith('workers.dev') && !isXrayClient));
+        // Same fallback as in the Xray JSON configs: never offer an empty subscription.
+        const totalPorts = corePorts.length ? corePorts : httpsPorts;
         const addrs = await getConfigAddresses(domain, false);
         if (upstreamServer && upstreamPort) {
             totalPorts.unshift(upstreamPort);
