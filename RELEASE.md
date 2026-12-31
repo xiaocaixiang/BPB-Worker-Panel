@@ -1,4 +1,4 @@
-# Fork patch release v5.1.3 (BPB v5.1.1 based)
+# Fork patch release v5.1.4 (BPB v5.1.1 based)
 
 Everything below is what this fork changes on top of upstream BPB Panel v5.1.1.
 
@@ -37,6 +37,10 @@ Xray >= 26.11.9 rejects an unencrypted VLESS / Trojan outbound to a public addre
 - A non blocking `Validate generated Xray configs` job generates every panel config and loads each one with a real
   (pinned) Xray core, so a future core release that changes the accepted config format is caught by CI.
   GitHub disabled Actions on both forks by default, so it has to be enabled once under Settings - Actions.
+- The upstream `Build Github Pages` workflow was removed from this fork: it only served to publish the
+  documentation site, and on a fork it just created a `gh-pages` branch nobody reads (forks do not inherit Pages).
+  All help links still open the upstream documentation site; only `docs/NAT64Prefixes.md`, which this fork rewrote,
+  is now opened from the fork itself.
 
 ## Settings fixes
 
