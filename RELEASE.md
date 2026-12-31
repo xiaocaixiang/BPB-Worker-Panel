@@ -1,4 +1,4 @@
-# Fork patch release v5.1.4 (BPB v5.1.1 based)
+# Fork patch release v5.1.5 (BPB v5.1.1 based)
 
 Everything below is what this fork changes on top of upstream BPB Panel v5.1.1.
 
@@ -13,7 +13,9 @@ Xray removed the nested outbound formats, so every downloaded/subscription Xray 
   Xray >= 26.7 rejects the classic `base64` form with `invalid "password"`.
 - `freedom.domainStrategy` is also set as `streamSettings.sockopt.domainStrategy`, which is where new cores migrate it.
 - Added `tests/xray-compat.mjs`, which generates every panel Xray config and validates each one with a real Xray binary
-  (`XRAY_BIN=./xray node tests/xray-compat.mjs`). Current result: 167 configs, 0 rejected by Xray 26.12.31.
+  (`XRAY_BIN=./xray node tests/xray-compat.mjs`). Current result: 181 configs, 0 rejected by Xray 26.12.31.
+- Added `tests/singbox-compat.mjs` (`SINGBOX_BIN=./sing-box npm run test:singbox`), which validates every sing-box
+  config with a real sing-box core, plus CI jobs for both so this is checked on every release.
 
 ## Plaintext ports are no longer offered to Xray clients
 
@@ -58,6 +60,11 @@ Xray >= 26.11.9 rejects an unencrypted VLESS / Trojan outbound to a public addre
   the connection is closed with a clear log message instead.
 
 ## Chain proxy fixes
+
+- xhttp chain links keep their `extra` parameter (it was parsed out of the link and then dropped), and a
+  missing or malformed `extra` no longer throws while the subscription is generated.
+- Saving panel settings writes the KV part first and only then re-deploys the script, so a failing re-deploy can
+  no longer leave a background deployment running that the response reported as failed.
 
 - `ss://`, `socks://` and `http://` chain links whose Base64 credentials contain padding (`=`) are parsed correctly
   (userinfo was percent-encoded, `%3D` broke the decode).

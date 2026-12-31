@@ -131,6 +131,10 @@ const scenarios = [
         name: 'chain-vless-ws', fragment: false,
         settings: { chainProxy: 'vless://44444444-4444-4444-4444-444444444444@chain.example.com:443?type=ws&security=tls&sni=chain.example.com&host=chain.example.com&path=%2Fvl&encryption=none&flow=xtls-rprx-vision' }
     },
+    {
+        name: 'chain-xhttp', fragment: false,
+        settings: { chainProxy: 'vless://44444444-4444-4444-4444-444444444444@chain.example.com:443?type=xhttp&mode=stream-one&security=tls&sni=chain.example.com&host=chain.example.com&path=%2Fxb&encryption=none&extra=%7B%22maxConcurrency%22%3A8%7D' }
+    },
     { name: 'chain-vmess', fragment: false, settings: { chainProxy: vmessChain() } },
     {
         name: 'chain-trojan', fragment: false,
@@ -247,6 +251,15 @@ if (policyIssues.length) {
     console.log(`\nFAIL: ${policyIssues.length} config(s) use plaintext VLESS/Trojan towards a public address,`);
     console.log('which Xray >= 26.11.9 refuses to load. Such ports must not reach Xray configs.');
     for (const r of policyIssues) console.log(`  [r.${r.scenario}] ${r.config}`);
+}
+
+if (process.env.GITHUB_ACTIONS === 'true') {
+    for (const r of failed) {
+        const line = (r.message || '').split('\n').find(l => l.trim()) ?? 'no output';
+        console.log(`::error::[${r.scenario}] ${line.replace(/\r/g, '').slice(0, 500)}`);
+    }
+
+    console.log(`::notice::${results.length - failed.length}/${results.length} Xray configs accepted`);
 }
 
 if (geoIssues.length) {

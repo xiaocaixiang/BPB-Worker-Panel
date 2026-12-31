@@ -33,7 +33,8 @@ import {
     Transport,
     FinalMask,
     FragmentPacket,
-    XhttpSettings
+    XhttpSettings,
+    XhttpExtra
 } from '#types/xray';
 
 const MULTIPLEX_CONCURRENCY = 8;
@@ -222,13 +223,13 @@ export function buildChainOutbound(): Outbound | undefined {
             flow, security, type, sni, fp,
             host, path, alpn, pbk, sid, spx,
             headerType, serviceName, mode,
-            authority, encryption
+            authority, encryption, extra
         }
     } = getSettings();
 
     const streamSettings: StreamSettings = {
         network: type || 'raw',
-        ...buildTransport(type, headerType, path, host, serviceName, mode, authority),
+        ...buildTransport(type, headerType, path, host, serviceName, mode, authority, extra),
         security,
         tlsSettings: security === 'tls' ? buildTlsSettings(sni || address, fp, alpn, false, undefined) : undefined,
         realitySettings: security === 'reality' ? buildRealitySettings(sni, fp, pbk, sid, spx) : undefined,
@@ -344,7 +345,14 @@ function buildTransport(
             };
 
         case 'xhttp':
-            const xhttpExtra = JSON.parse(decodeURIComponent(extra ?? '{}'));
+            // The link may carry no / malformed "extra", which must not break the whole subscription.
+            let xhttpExtra: XhttpExtra = {};
+
+            try {
+                xhttpExtra = extra ? JSON.parse(decodeURIComponent(extra)) : {};
+            } catch {
+                xhttpExtra = {};
+            }
             return {
                 xhttpSettings: {
                     host: host,

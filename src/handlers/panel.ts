@@ -181,14 +181,13 @@ async function updatePanelSettings(request: Request, env: Env): Promise<Response
         const errors = validateSettings(newSettings);
         if (errors) return respond(false, HttpStatus.BAD_REQUEST, 'Validation Error', errors);
 
-        // KV settings are persisted in any case. Main settings live inside the deployed
-        // script, so a failed redeploy must be reported instead of losing the whole update.
-        const mainSettingsUpdate = updateMainSettings(newSettings);
+        // KV first, then the deployed script: starting the redeploy before the KV write could
+        // leave a deployment running that the caller was told failed (unhandled rejection).
         await updateDataset(env, newSettings);
         let warning = '';
 
         try {
-            await mainSettingsUpdate;
+            await updateMainSettings(newSettings);
         } catch (error) {
             warning = `Settings are saved, but they could not be applied to the deployment: ${safeError(error)}`;
             console.error(warning);

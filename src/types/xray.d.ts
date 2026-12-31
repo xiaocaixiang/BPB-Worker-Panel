@@ -183,17 +183,18 @@ export interface XhttpSettings {
     extra?: XhttpExtra;
 }
 
+// Passed through from the link as-is, so every field is optional.
 export interface XhttpExtra {
-    mode: string;
-    xPaddingBytes: string;
-    xmux: {
-        maxConcurrency: string;
-        maxConnections: number;
-        cMaxReuseTimes: number;
-        hMaxRequestTimes: string;
-        hMaxReusableSecs: string;
-        hKeepAlivePeriod: number;
-    }
+    mode?: string;
+    xPaddingBytes?: string;
+    xmux?: {
+        maxConcurrency?: string;
+        maxConnections?: number;
+        cMaxReuseTimes?: number;
+        hMaxRequestTimes?: string;
+        hMaxReusableSecs?: string;
+        hKeepAlivePeriod?: number;
+    };
 }
 
 export type Transport =
