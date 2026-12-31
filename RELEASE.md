@@ -71,9 +71,13 @@ New Xray cores print these warnings. They are warnings, not errors, and each one
   If you want it gone, uncheck Trojan in the panel Protocol settings and update your subscriptions.
 - **`freedom.domainStrategy` / legacy `mux`**: both are emitted together with their new form, because older cores
   do not understand the new one. Xray migrates or ignores them; the warning is cosmetic.
-- **`geosite:malware` / `phishing` / `cryptominers`**: these categories are missing from the geosite.dat shipped by
-  Xray itself, and a missing category makes the whole config fail to load. They are only used when you turn the
-  corresponding Block rules on (off by default), and the panel now shows a tooltip about that requirement.
+- **`geosite:malware` / `phishing` / `cryptominers`**: a routing rule can only use a category that exists in the
+  geodata files of the client, and a missing one aborts config loading completely
+  (`illegal domain rule: geosite:malware > failed to check code MALWARE from geosite.dat`). Tested with Xray
+  26.12.31 against both its own geodata and the current v2rayN geodata: neither contains `malware`, `phishing` or
+  `cryptominers` anymore; the `geoip:malware` / `geoip:phishing` equivalents are missing from both files as well,
+  so there is no drop in replacement category. The three switches stay off by default and only emit those rules when you enable them; the panel
+  now says so in the tooltip of each switch. Leave them off unless your own geo data files provide the categories.
 
 # 🎉 BPB Next Generation
 
