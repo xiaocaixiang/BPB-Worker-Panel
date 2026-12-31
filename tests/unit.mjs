@@ -25,7 +25,7 @@ const mod = await import(pathToFileURL(bundlePath).href);
 const {
     init, setSettings, getSettings, validateSettings, extractProxyParams,
     normalizeNAT64Prefix, convertIPv4ToNAT64IPv6, toRealityKey, getURLConfigs, getXrCustomConfigs,
-    getDefaultNAT64Prefixes
+    getDefaultNAT64Prefixes, getClNormalConfig, getClWarpConfig, getSbCustomConfig
 } = mod;
 
 globalThis.fetch = async (url) => {
@@ -207,5 +207,43 @@ check('broken chain reported', Array.isArray(brokenChain), true);
 const vmessChain = validateSettings({ ...base, chainProxy: `vmess://${vmessPayload}` });
 check('vmess chain accepted', vmessChain, null);
 
+// ---------- core specific keys and transports ----------
+const warpAccountsKey = 'warpAccounts';
+const chainMark = String.fromCodePoint(0x1F517);
+const urlSafeKey = 'bmXOC-F1FxEMF9dyiK2H5_1SUtzH0JuVo51h2wPfgyo';
+const standardKey = 'bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=';
+const realityLink = 'vless://44444444-4444-4444-4444-444444444444@chain.example.com:443?security=reality' +
+    '&sni=chain.example.com&fp=chrome&pbk=bmXOC%2BF1FxEMF9dyiK2H5%2F1SUtzH0JuVo51h2wPfgyo%3D&sid=1a2b3c4d' +
+    '&spx=%2F&type=tcp&encryption=none';
+const xhttpLink = 'vless://44444444-4444-4444-4444-444444444444@chain.example.com:443?type=xhttp&mode=stream-one' +
+    '&security=tls&sni=chain.example.com&host=chain.example.com&path=%2Fxb&encryption=none';
+
+const withChain = async (link) => setSettings({
+    kv: {
+        get: async (key) => key === warpAccountsKey
+            ? WARP_ACCOUNTS
+            : { ...DEFAULTS, chainProxy: link, chainProxyParams: extractProxyParams(link) },
+        put: async () => { }
+    }
+});
+
+await withChain(realityLink);
+const clashReality = JSON.parse(await (await getClNormalConfig()).text());
+const realityProxies = clashReality['proxies'].filter(proxy => proxy['reality-opts']);
+check('clash emits reality chain proxies', realityProxies.length > 0, true);
+check('clash REALITY key is url safe without padding',
+    realityProxies.every(proxy => proxy['reality-opts']['public-key'] === urlSafeKey), true);
+
+await withChain(xhttpLink);
+const singBox = JSON.parse(await (await getSbCustomConfig(false)).text());
+check('sing-box drops chains it cannot carry (xHTTP)',
+    singBox.outbounds.filter(o => String(o.tag ?? '').includes(chainMark)).length, 0);
+check('sing-box keeps the direct proxies of that config',
+    singBox.outbounds.filter(o => ['vless', 'trojan'].includes(o.type)).length > 0, true);
+
+const clashWarp = JSON.parse(await (await getClWarpConfig(false)).text());
+const peerKeys = clashWarp['proxies'].filter(p => p.type === 'wireguard').map(p => p['public-key']);
+check('clash WireGuard peer keys stay standard Base64',
+    peerKeys.length > 0 && peerKeys.every(key => key === standardKey), true);
 console.log(`\n${checks - failures}/${checks} checks passed`);
 process.exit(failures ? 1 : 0);

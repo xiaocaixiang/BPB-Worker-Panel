@@ -156,6 +156,10 @@ export function buildChainOutbound(): ChainOutbound | undefined {
         }
     } = getSettings();
 
+    // sing-box has no xHTTP transport: 1.14 only implements http, ws, quic, grpc and httpupgrade,
+    // so an xHTTP chain cannot be represented here. Skipping the chained proxies is better than
+    // emitting outbounds that fall back to bare TCP and never connect.
+    if (type === 'xhttp') return undefined;
     const { searchParams } = new URL(chainProxy);
     const ed = searchParams.get('ed');
     const earlyData = ed ? +ed : undefined;

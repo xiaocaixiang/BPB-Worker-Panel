@@ -130,7 +130,7 @@ export function buildWarpOutbound(
         'private-key': privateKey,
         'server': chain ? '162.159.192.1' : host,
         'port': chain ? 2408 : port,
-        'public-key': toRealityKey(publicKey),
+        'public-key': publicKey,
         'allowed-ips': ['0.0.0.0/0', '::/0'],
         'reserved': reservedBytes,
         'udp': true,
@@ -261,7 +261,7 @@ function buildTLS(
         return {
             ...common,
             'reality-opts': {
-                'public-key': publicKey,
+                'public-key': toRealityKey(publicKey),
                 'short-id': shortID
             }
         };

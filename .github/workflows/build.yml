@@ -13,6 +13,7 @@ env:
   # Pinned so the config compatibility checks are reproducible; bump them together with the clients you support.
   XRAY_VERSION: 26.12.31
   SINGBOX_VERSION: 1.14.13
+  MIHOMO_VERSION: 1.19.36
 
 concurrency:
   group: release-${{ github.ref }}
@@ -49,7 +50,7 @@ jobs:
           node-version: "24"
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Type check
         run: npm run check
@@ -98,7 +99,7 @@ jobs:
           node-version: "24"
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Download Xray
         run: |
@@ -129,7 +130,7 @@ jobs:
           node-version: "24"
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Download sing-box
         run: |
@@ -139,3 +140,30 @@ jobs:
 
       - name: Validate every generated config
         run: SINGBOX_BIN=/tmp/singbox/sing-box npm run test:singbox
+
+  # Informational: every clash/mihomo config the panel offers must load in a real mihomo core.
+  clash-compat:
+    name: Validate generated mihomo (clash) configs
+    runs-on: ubuntu-latest
+    continue-on-error: true
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download mihomo
+        run: |
+          curl -fsSL -o /tmp/mihomo.gz "https://github.com/MetaCubeX/mihomo/releases/download/v${MIHOMO_VERSION}/mihomo-linux-amd64-v1-v${MIHOMO_VERSION}.gz"
+          gunzip -c /tmp/mihomo.gz > /tmp/mihomo
+          chmod +x /tmp/mihomo
+
+      - name: Validate every generated config
+        run: MIHOMO_BIN=/tmp/mihomo npm run test:clash

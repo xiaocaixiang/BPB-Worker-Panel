@@ -12,7 +12,9 @@ import pkg from '../package.json' with { type: 'json' };
 const __dirname = pathDirname(fileURLToPath(import.meta.url));
 const OUT_DIR = join(__dirname, '..', '.xray-test', 'singbox');
 const SINGBOX_BIN = process.env.SINGBOX_BIN;
-if (!SINGBOX_BIN) {
+const WRITE_ONLY = process.argv.includes('--write-only');
+
+if (!SINGBOX_BIN && !WRITE_ONLY) {
     console.error('Set SINGBOX_BIN to a sing-box executable, e.g. SINGBOX_BIN=/path/to/sing-box node tests/singbox-compat.mjs');
     process.exit(2);
 }
@@ -128,11 +130,14 @@ const vmessChain = () => `vmess://${Buffer.from(JSON.stringify({
     net: 'ws', type: 'none', host: 'chain.example.com', path: '/vmess', tls: 'tls', sni: 'chain.example.com'
 })).toString('base64')}`;
 
+const xhttpChain = 'vless://44444444-4444-4444-4444-444444444444@chain.example.com:443?type=xhttp&mode=stream-one'
+    + '&security=tls&sni=chain.example.com&host=chain.example.com&path=%2Fxb&encryption=none&extra=%7B%22maxConcurrency%22%3A8%7D';
 const scenarios = [
     { name: 'normal', build: () => getSbCustomConfig(false) },
     { name: 'fragment', build: () => getSbCustomConfig(true) },
     { name: 'chain-vless-reality', build: () => getSbCustomConfig(false), settings: { chainProxy: realityChain } },
     { name: 'chain-vless-ws', build: () => getSbCustomConfig(false), settings: { chainProxy: wsChain } },
+    { name: 'chain-vless-xhttp', build: () => getSbCustomConfig(false), settings: { chainProxy: xhttpChain }, maxChains: 0 },
     { name: 'chain-vmess', build: () => getSbCustomConfig(false), settings: { chainProxy: vmessChain() } },
     { name: 'chain-trojan', build: () => getSbCustomConfig(false), settings: { chainProxy: trChain } },
     { name: 'chain-ss', build: () => getSbCustomConfig(false), settings: { chainProxy: ssChain } },
@@ -173,15 +178,30 @@ for (const scenario of scenarios) {
         continue;
     }
 
+    const outbounds = config.outbound?.outbounds ?? config.outbounds ?? [];
+    const chainMark = String.fromCodePoint(0x1F517);
+    const chainTags = outbounds.filter(o => String(o.tag ?? o.name ?? '').includes(chainMark)).length;
+    let chainError = '';
+
+    if (scenario.maxChains !== undefined && chainTags > scenario.maxChains) {
+        chainError = 'expected at most ' + scenario.maxChains + ' chained outbounds, got ' + chainTags;
+    } else if (scenario.settings?.chainProxy && scenario.maxChains === undefined && chainTags === 0) {
+        chainError = 'the chain proxy produced no chained outbounds';
+    }
+
     const file = join(OUT_DIR, `${scenario.name}.json`);
     writeFileSync(file, JSON.stringify(config, null, 2));
+    if (WRITE_ONLY) {
+        results.push({ scenario: scenario.name, outbounds: outbounds.length, ok: !chainError, message: chainError });
+        continue;
+    }
     const run = spawnSync(SINGBOX_BIN, ['check', '-c', file], { encoding: 'utf8' });
     const output = `${run.stdout ?? ''}${run.stderr ?? ''}`.trim();
     results.push({
         scenario: scenario.name,
-        outbounds: (config.outbound?.outbounds ?? config.outbounds ?? []).length,
-        ok: run.status === 0,
-        message: output
+        outbounds: outbounds.length,
+        ok: run.status === 0 && !chainError,
+        message: chainError || output
     });
 }
 

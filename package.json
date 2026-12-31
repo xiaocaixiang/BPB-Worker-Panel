@@ -1,6 +1,6 @@
 {
 	"name": "bpb-panel",
-	"version": "5.1.6",
+	"version": "5.1.7",
 	"homepage": "https://github.com/bia-pain-bache/BPB-Worker-Panel",
 	"license": "GPL-3.0",
 	"private": true,
@@ -10,6 +10,7 @@
 		"test": "node tests/unit.mjs",
 		"test:xray": "node tests/xray-compat.mjs",
 		"test:singbox": "node tests/singbox-compat.mjs",
+		    "test:clash": "node tests/clash-compat.mjs",
 		"build": "node scripts/build.js",
 		"build-dev": "node scripts/build-dev.js"
 	},

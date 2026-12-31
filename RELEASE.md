@@ -1,4 +1,4 @@
-# Fork patch release v5.1.6 (BPB v5.1.1 based)
+# Fork patch release v5.1.7 (BPB v5.1.1 based)
 
 Everything below is what this fork changes on top of upstream BPB Panel v5.1.1.
 
@@ -15,13 +15,15 @@ Xray removed the nested outbound formats, so every downloaded/subscription Xray 
 - Added `tests/xray-compat.mjs`, which generates every panel Xray config and validates each one with a real Xray binary
   (`XRAY_BIN=./xray node tests/xray-compat.mjs`). Current result: 181 configs, 0 rejected by Xray 26.12.31.
 - Added `tests/singbox-compat.mjs` (`SINGBOX_BIN=./sing-box npm run test:singbox`), which validates every sing-box
-  config with a real sing-box core (11 configs, all accepted by sing-box 1.14.13), plus CI jobs for both so this is
+  config with a real sing-box core (12 configs, all accepted by sing-box 1.14.13), plus CI jobs for both so this is
   checked on every release.
 - Known sing-box deprecation, intentionally kept: `dns.independent_cache` is deprecated in sing-box 1.14 and is to
   be removed in 1.16. Dropping it now would change DNS cache behaviour on the 1.12 / 1.13 clients this panel still
   supports, so it stays until the minimum supported sing-box version is raised.
-- Not yet validated by a real core: the clash / Clash Meta configs (no headless clash runner wired up). The panel
-  still keeps the wider port list for sing-box and clash, which both accept plaintext outbounds.
+- Added `tests/clash-compat.mjs` (`MIHOMO_BIN=./mihomo npm run test:clash`): every clash / Clash Meta config the
+  panel offers is now validated with a real mihomo core too - 14 configs, all accepted by mihomo 1.19.36. The
+  rule provider files and the geo data files are pre-seeded, so the check itself needs no network.
+- The panel still keeps the wider port list for sing-box and clash, which both accept plaintext outbounds.
 
 ## Plaintext ports are no longer offered to Xray clients
 
@@ -67,6 +69,15 @@ Xray >= 26.11.9 rejects an unencrypted VLESS / Trojan outbound to a public addre
 
 ## Chain proxy fixes
 
+- clash configs: the REALITY key normalization added in v5.1.6 landed on the wrong field. It rewrote the
+  WireGuard peer key of the Warp proxies and left `reality-opts.public-key` untouched, which is the opposite of
+  what the cores want. mihomo 1.19.36 rejects both mistakes on the exact configs the panel produced:
+  `decode peer public key: illegal base64 data at input byte 5` for the Warp key in URL safe form, and
+  `invalid REALITY public key` for the chain key in classic Base64 form. Both fields are now correct.
+- sing-box configs: an xHTTP chain proxy is no longer emitted. sing-box 1.14 has no xHTTP transport at all
+  (only http, ws, quic, grpc and httpupgrade), so every chained sing-box proxy built on an xHTTP chain silently
+  fell back to bare TCP and could never connect. Such a config now contains the direct proxies only.
+
 - xhttp chain links keep their `extra` parameter (it was parsed out of the link and then dropped), and a
   missing or malformed `extra` no longer throws while the subscription is generated. The clash configs had the
   same bug one level further: both `mode` and `extra` were dropped for chain proxies.
@@ -82,6 +93,12 @@ Xray >= 26.11.9 rejects an unencrypted VLESS / Trojan outbound to a public addre
   (userinfo was percent-encoded, `%3D` broke the decode).
 - `vmess://` chain links are read from the raw link, because URL parsing lower-cases the host and corrupts Base64.
 - Invalid chain links now produce a validation error instead of a 500 response.
+
+## Reproducible builds
+
+- `package-lock.json` is no longer git-ignored, and every CI job installs with `npm ci`. Before this, each run
+  resolved its own dependency versions, so the same commit could build different `worker.js` files (403,942 B
+  locally vs 404,635 B in CI for v5.1.6).
 
 ## Deprecation warnings: what is intentionally kept
 
