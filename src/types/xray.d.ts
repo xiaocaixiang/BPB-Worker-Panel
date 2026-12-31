@@ -115,6 +115,8 @@ export interface Observatory {
     enableConcurrency: true;
 }
 
+// Legacy outbound mux. Xray >= 26.12.22 ignores it and logs a warning, but older cores
+// still need it, so it is emitted next to the new "settings.multiplex".
 interface Mux {
     enabled: true;
     concurrency: 8;
@@ -290,55 +292,54 @@ export interface FreedomSettings {
     domainStrategy?: DomainStrategy;
 }
 
+// Xray >= 26.12.22 removed the nested outbound formats ("vnext" / "servers").
+// Every client (outbound) setting is now flat inside "settings".
+// Docs: https://github.com/XTLS/Xray-core/releases/tag/v26.12.22
 export interface HttpSocksSettings {
-    servers: [{
-        address: string;
-        port: number;
-        users: [{
-            user: string;
-            pass: string;
-        }];
-    }];
+    address: string;
+    port: number;
+    user?: string;
+    pass?: string;
 }
 
 export interface ShadowsocksSettings {
-    servers: [{
-        address: string;
-        port: number;
-        method: string;
-        password: string;
-    }];
+    address: string;
+    port: number;
+    method: string;
+    password: string;
 }
 
 export interface VlessSettings {
-    vnext: [{
-        address: string;
-        port: number;
-        users: [{
-            id: string;
-            flow?: 'xtls-rprx-vision';
-            encryption: 'none';
-        }];
-    }]
+    address: string;
+    port: number;
+    id: string;
+    flow?: VlessFlow;
+    encryption: string;
+    multiplex?: Multiplex;
 }
 
 export interface VmessSettings {
-    vnext: [{
-        address: string;
-        port: number;
-        users: [{
-            id: string;
-            security: 'auto';
-        }];
-    }];
+    address: string;
+    port: number;
+    id: string;
+    security: 'auto';
+    multiplex?: Multiplex;
 }
 
 export interface TrojanSettings {
-    servers: [{
-        address: string;
-        port: number;
-        password: string;
-    }];
+    address: string;
+    port: number;
+    password: string;
+}
+
+export type VlessFlow = 'xtls-rprx-vision' | 'xtls-rprx-vision-udp443';
+
+export interface Multiplex {
+    maxInnerConns?: number;
+    xudpMaxInnerConns?: number;
+    xudpProxyUDP443?: 'reject' | 'skip' | 'useurl';
+    maxReuseTimes?: number;
+    xudpMaxReuseTimes?: number;
 }
 
 export interface WireguardSettings {

@@ -142,19 +142,19 @@ function renderPanel(proxySettings, tgSettings, subscriptions, clients) {
     textareaElements.forEach(elm => {
         const key = elm.id;
         const element = document.getElementById(key);
-        const value = proxySettings[key]?.join('\r\n');
-        const rowsCount = proxySettings[key].length;
+        // A missing list setting must not break the rest of the panel rendering.
+        const values = Array.isArray(proxySettings[key]) ? proxySettings[key] : [];
         element.style.height = 'auto';
-        if (rowsCount) element.rows = rowsCount;
-        element.value = value;
+        if (values.length) element.rows = values.length;
+        element.value = values.join('\r\n');
         elm.addEventListener('input', () => {
             elm.style.height = 'auto';
             elm.style.height = `${elm.scrollHeight}px`;
         });
     });
 
-    renderPorts(ports.map(Number));
-    renderNoises(xrayUdpNoises);
+    renderPorts((ports ?? []).map(Number));
+    renderNoises(xrayUdpNoises ?? []);
     renderSubscriptions(subscriptions);
     renderClients(clients);
 
@@ -568,10 +568,13 @@ function updateSettings(event, data) {
                 throw new Error(`status ${status} - ${message}`);
             }
 
+            const messages = ['Please update your subscriptions.'];
+            if (message) messages.unshift(message);
+
             notify(
-                'success',
+                message ? 'info' : 'success',
                 'Apply settings',
-                ['Please update your subscriptions.']
+                messages
             );
 
             renderPanel(form);

@@ -181,10 +181,18 @@ async function updatePanelSettings(request: Request, env: Env): Promise<Response
         const errors = validateSettings(newSettings);
         if (errors) return respond(false, HttpStatus.BAD_REQUEST, 'Validation Error', errors);
 
-        await Promise.all([
-            updateDataset(env, newSettings),
-            updateMainSettings(newSettings)
-        ]);
+        // KV settings are persisted in any case. Main settings live inside the deployed
+        // script, so a failed redeploy must be reported instead of losing the whole update.
+        const mainSettingsUpdate = updateMainSettings(newSettings);
+        await updateDataset(env, newSettings);
+        let warning = '';
+
+        try {
+            await mainSettingsUpdate;
+        } catch (error) {
+            warning = `Settings are saved, but they could not be applied to the deployment: ${safeError(error)}`;
+            console.error(warning);
+        }
 
         const { securePath } = getGlobals();
         if (newSettings.securePath !== securePath) {
@@ -194,7 +202,7 @@ async function updatePanelSettings(request: Request, env: Env): Promise<Response
             }
         }
 
-        return respond(true, HttpStatus.OK, '');
+        return respond(true, HttpStatus.OK, warning);
     } catch (error) {
         console.log(error);
         return respond(false, HttpStatus.INTERNAL_SERVER_ERROR, safeError(error));

@@ -1,5 +1,5 @@
 import { connect } from 'cloudflare:sockets';
-import { isIPv4, parseHostPort, resolveDNS } from '@utils';
+import { convertIPv4ToNAT64IPv6, isIPv4, parseHostPort, resolveDNS } from '@utils';
 import { safeError } from '@common';
 import { getGlobals } from '@settings';
 
@@ -35,19 +35,34 @@ export async function handleTCPOutBound(
         const getRandomValue = (arr: string[]) => arr[Math.floor(Math.random() * arr.length)];
 
         if (proxyIpMode === 'proxyip') {
+            const proxyIpList = proxyIPs ?? [];
+            if (!proxyIpList.length) {
+                log('Proxy IP mode is enabled, but no Proxy IP is configured');
+                webSocket.close(1011, 'Retry connection failed: No Proxy IP configured');
+                return;
+            }
+
             log(`direct connection failed, trying to use Proxy IP for ${addressRemote}`);
-            const proxyIP = getRandomValue(proxyIPs);
+            const proxyIP = getRandomValue(proxyIpList);
             const { host, port } = parseHostPort(proxyIP, true);
             addressRemote = host || addressRemote;
             portRemote = port || portRemote;
         } else if (proxyIpMode === 'prefix') {
+            const prefixList = prefixes ?? [];
+            if (!prefixList.length) {
+                log('NAT64 mode is enabled, but no valid prefix is configured');
+                webSocket.close(1011, 'Retry connection failed: No NAT64 prefix configured');
+                return;
+            }
+
             log(`direct connection failed, trying to generate dynamic prefix for ${addressRemote}`);
-            const prefix = getRandomValue(prefixes);
+            const prefix = getRandomValue(prefixList);
             const dynamicProxyIP = await getDynamicProxyIP(addressRemote, prefix);
 
             if (dynamicProxyIP) {
                 addressRemote = dynamicProxyIP;
             } else {
+                log(`invalid NAT64 prefix: ${prefix}`);
                 webSocket.close(1011, 'Retry connection failed: Invalid Prefix');
             }
         }
@@ -211,30 +226,6 @@ async function getDynamicProxyIP(address: string, prefix: string) {
         }
     }
 
-    return convertToNAT64IPv6(finalAddress, prefix);
-}
-
-function convertToNAT64IPv6(ipv4Address: string, prefix: string) {
-    const parts = ipv4Address.split('.');
-
-    if (parts.length !== 4) {
-        throw new Error('Invalid IPv4 address');
-    }
-
-    const hex = parts.map(part => {
-        const num = parseInt(part, 10);
-
-        if (num < 0 || num > 255) {
-            throw new Error('Invalid IPv4 address');
-        }
-
-        return num.toString(16).padStart(2, '0');
-    });
-
-    const match = prefix.match(/^\[([0-9A-Fa-f:]+)\]$/);
-
-    if (match) {
-        return `[${match[1]}${hex[0]}${hex[1]}:${hex[2]}${hex[3]}]`;
-    }
+    return convertIPv4ToNAT64IPv6(finalAddress, prefix);
 }
 

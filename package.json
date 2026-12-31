@@ -1,12 +1,14 @@
 {
 	"name": "bpb-panel",
-	"version": "5.1.1",
+	"version": "5.1.2",
 	"homepage": "https://github.com/bia-pain-bache/BPB-Worker-Panel",
 	"license": "GPL-3.0",
 	"private": true,
 	"type": "module",
 	"scripts": {
 		"check": "tsc --noEmit",
+		"test": "node tests/unit.mjs",
+		"test:xray": "node tests/xray-compat.mjs",
 		"build": "node scripts/build.js",
 		"build-dev": "node scripts/build-dev.js"
 	},

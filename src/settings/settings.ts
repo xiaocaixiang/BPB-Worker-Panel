@@ -1,4 +1,5 @@
 import { getDataset } from '@kv';
+import { normalizeNAT64Prefixes } from '@utils';
 import {
     KvSettings,
     ReqSettings,
@@ -27,11 +28,20 @@ Object.assign(globalThis, {
     _public_proxy_ip_: atob('YnBiLnlvdXNlZi5pc2VnYXJvLmNvbQ=='),
 });
 
+const DEFAULT_NAT64_PREFIXES = [
+    '[2a02:898:146:64::]',
+    '[2602:fc59:b0:64::]',
+    '[2602:fc59:11:64::]'
+];
+
+export const getDefaultNAT64Prefixes = (): string[] => [...DEFAULT_NAT64_PREFIXES];
+
 export function init(request: Request, env: Env) {
     if(env.UUID || env.TR_PASS || typeof EMBEDED_SETTINGS === 'undefined') {
         throw new Error(`BPB Panel v5 can only be installed using <a href="${_wizard_repo_}/secrets" target="_blank">BPB Wizard v3</a> or later.`);
     }
     
+    const embeddedPrefixes = normalizeNAT64Prefixes(EMBEDED_SETTINGS.prefixes);
     const { pathname, origin, searchParams, hostname } = new URL(request.url);
     globalSettings = {
         accID: EMBEDED_SETTINGS.accID,
@@ -40,13 +50,10 @@ export function init(request: Request, env: Env) {
         vlUUID: EMBEDED_SETTINGS.vlUUID,
         trPass: EMBEDED_SETTINGS.trPass,
         securePath: EMBEDED_SETTINGS.securePath,
-        proxyIpMode: EMBEDED_SETTINGS.proxyIpMode,
-        proxyIPs: EMBEDED_SETTINGS.proxyIPs.length ? EMBEDED_SETTINGS.proxyIPs : [_public_proxy_ip_],
-        prefixes: EMBEDED_SETTINGS.prefixes.length ? EMBEDED_SETTINGS.prefixes : [
-            '[2a02:898:146:64::]',
-            '[2602:fc59:b0:64::]',
-            '[2602:fc59:11:64::]'
-        ],
+        proxyIpMode: EMBEDED_SETTINGS.proxyIpMode || 'proxyip',
+        proxyIPs: EMBEDED_SETTINGS.proxyIPs?.length ? EMBEDED_SETTINGS.proxyIPs : [_public_proxy_ip_],
+        // Panels installed by older Wizards have no "prefixes" at all, so never assume it exists.
+        prefixes: embeddedPrefixes.length ? embeddedPrefixes : DEFAULT_NAT64_PREFIXES,
         mainDomain: EMBEDED_SETTINGS.mainDomain,
         fallback: EMBEDED_SETTINGS.fallback,
         dohUrl: EMBEDED_SETTINGS.dohUrl || 'https://cloudflare-dns.com/dns-query',
@@ -72,7 +79,9 @@ export const getWarpAccounts = (): WarpAccount[] => warpAccounts;
 export const getKvSettings = (): KvSettings => kvSettings;
 export function getMainSettings(): MainSettings {
     const { accID, accEmail, apiToken, mainDomain, ...mainSettings } = EMBEDED_SETTINGS;
-    return mainSettings;
+    // "prefixes" may be absent or legacy in embedded settings, so the panel always
+    // shows the values that are actually in use.
+    return { ...mainSettings, prefixes: globalSettings?.prefixes ?? mainSettings.prefixes };
 }
 
 export function getSharedSettings(): SharedSettings {

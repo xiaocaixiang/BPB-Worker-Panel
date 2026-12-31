@@ -20,6 +20,30 @@ export function base64DecodeUtf8(base64: string) {
     );
 }
 
+// Returns the decoded string, or null when the input is not valid Base64.
+export function tryBase64DecodeUtf8(value: string): string | null {
+    if (!value) return null;
+    const normalized = value.replace(/\s/g, '');
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(normalized) || normalized.length % 4 !== 0) return null;
+
+    try {
+        return base64DecodeUtf8(normalized);
+    } catch {
+        return null;
+    }
+}
+
+// URL userinfo is percent-encoded, so "user:pass" / Base64 payloads must be decoded
+// before they can be used ("=" padding ends up as "%3D").
+export function decodeUserInfo(value: string): string {
+    if (!value) return '';
+    try {
+        return decodeURIComponent(value);
+    } catch {
+        return value;
+    }
+}
+
 export async function decompressGzipBase64(base64: string): Promise<string> {
     const binaryStr = atob(base64);
     const bytes = new Uint8Array(binaryStr.length);

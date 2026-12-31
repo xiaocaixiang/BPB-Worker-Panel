@@ -1,0 +1,7 @@
+// Test harness entry point. Re-exports panel internals so Node-based tests can
+// generate real Xray configs without running the whole worker.
+export { init, setSettings, getSettings, getGlobals } from '@settings';
+export { getXrCustomConfigs, getXrWarpConfigs } from '@xray/configs';
+export { validateSettings } from '@validators';
+export { extractProxyParams, extractUpstreamParams, normalizeNAT64Prefix, convertIPv4ToNAT64IPv6 } from '@utils';
+

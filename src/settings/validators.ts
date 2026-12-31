@@ -1,5 +1,5 @@
 import { PanelSettings } from '#types/settings';
-import { isBase64, isDomain, isHex, isIPv4, isIPv4CIDR, isIPv6, isIPv6CIDR, isValidUrl } from '@utils';
+import { isBase64, isDomain, isHex, isIPv4, isIPv4CIDR, isIPv6, isIPv6CIDR, isValidUrl, normalizeNAT64Prefix } from '@utils';
 import { isValidUUID } from '@common';
 import { getGlobals } from '@settings';
 
@@ -39,7 +39,20 @@ const validators = [
 export function validateSettings(form: PanelSettings | null): ValidationError[] | null {
     if (!form) return null;
     const errors: ValidationError[] = [];
-    validators.forEach(validate => validate(form, errors));
+
+    // A single unexpected value must never break the whole save request, so every
+    // validator runs in isolation and reports its failure as a validation error.
+    for (const validate of validators) {
+        try {
+            validate(form, errors);
+        } catch (error) {
+            errors.push({
+                field: 'Settings',
+                message: [`Unexpected validation error: ${error instanceof Error ? error.message : String(error)}`]
+            });
+        }
+    }
+
     return errors.length ? errors : null;
 }
 
@@ -182,7 +195,7 @@ function validateCustomRules(form: PanelSettings, errors: ValidationError[]) {
 }
 
 function validateCleanIPs(form: PanelSettings, errors: ValidationError[]) {
-    const invalids = form.cleanIPs.filter(val => !isValidHost(val));
+    const invalids = (form.cleanIPs ?? []).filter(val => !isValidHost(val));
     if (invalids.length) {
         errors.push({
             field: 'Clean IPs - Domains',
@@ -197,7 +210,7 @@ function validateCleanIPs(form: PanelSettings, errors: ValidationError[]) {
 }
 
 function validateProxyIPs(form: PanelSettings, errors: ValidationError[]) {
-    const invalids = form.proxyIPs.filter(value => !isValidHost(value, false) && !isValidHost(value, true));
+    const invalids = (form.proxyIPs ?? []).filter(value => !isValidHost(value, false) && !isValidHost(value, true));
     if (invalids.length) {
         errors.push({
             field: 'Proxy IPs - Domains',
@@ -212,13 +225,16 @@ function validateProxyIPs(form: PanelSettings, errors: ValidationError[]) {
 }
 
 function validateNAT64Prefixes(form: PanelSettings, errors: ValidationError[]) {
-    const invalids = form.prefixes.filter((value: string) => !isIPv6(value));
+    const prefixes = form.prefixes ?? [];
+    const invalids = prefixes.filter((value: string) => !normalizeNAT64Prefix(value));
+
     if (invalids.length) {
         errors.push({
             field: 'NAT64 Prefixes',
             message: [
                 'Invalid NAT64 prefix.',
-                'Please enter each prefix in a new line like [IPv6].',
+                'Accepted formats: [IPv6], IPv6 or IPv6/96 - one prefix per line.',
+                'The last 32 bits must be zero, they carry the embedded IPv4 address.',
                 'Invalid values are:\n',
                 ...invalids.map(ip => `+ ${ip}`)
             ]
@@ -227,7 +243,7 @@ function validateNAT64Prefixes(form: PanelSettings, errors: ValidationError[]) {
 }
 
 function validateWarpEndpoints(form: PanelSettings, errors: ValidationError[]) {
-    const invalidEndpoints = form.warpEndpoints.filter((value: string) => !isValidHost(value, true));
+    const invalidEndpoints = (form.warpEndpoints ?? []).filter((value: string) => !isValidHost(value, true));
     if (invalidEndpoints.length) {
         errors.push({
             field: 'Warp Endpoints',
@@ -288,13 +304,43 @@ function validateChainProxy(form: PanelSettings, errors: ValidationError[]) {
         });
     }
 
-    const config = new URL(chainProxy);
-    let { protocol, username } = config;
+    let config: URL;
+
+    try {
+        config = new URL(chainProxy);
+    } catch {
+        return;
+    }
+
+    const { protocol } = config;
     let security = config.searchParams.get('security');
     let type = config.searchParams.get('type');
+    // Percent-encoded userinfo keeps "%3D" instead of the Base64 padding "=",
+    // which makes ss / socks / http credentials look invalid.
+    let username: string;
+
+    try {
+        username = decodeURIComponent(config.username);
+    } catch {
+        username = config.username;
+    }
 
     if (isVMess) {
-        const vmConfig = JSON.parse(atob(config.host));
+        // URL parsing lower-cases the host, which corrupts case-sensitive Base64 payloads.
+        const payload = chainProxy.slice(chainProxy.indexOf('//') + 2).split(/[?#]/)[0];
+        let vmConfig: any;
+
+        try {
+            vmConfig = JSON.parse(atob(payload));
+        } catch {
+            errors.push({
+                field: 'Chain Proxy',
+                message: ['Invalid Config!', `The Base64 payload of the ${_VM_CAP_} link is not readable.`]
+            });
+
+            return;
+        }
+
         username = vmConfig.id;
         security = vmConfig.tls;
         type = vmConfig.net;
@@ -334,7 +380,7 @@ function validateChainProxy(form: PanelSettings, errors: ValidationError[]) {
 }
 
 function validateCustomCdn(form: PanelSettings, errors: ValidationError[]) {
-    const { customCdnAddrs, customCdnHost, customCdnSni } = form;
+    const { customCdnAddrs = [], customCdnHost, customCdnSni } = form;
     const isCustomCdn = !!customCdnAddrs.length || !!customCdnHost || !!customCdnSni;
     let valid = !isCustomCdn || (!!customCdnAddrs.length && !!customCdnHost && !!customCdnSni);
 
@@ -360,7 +406,7 @@ function validateCustomCdn(form: PanelSettings, errors: ValidationError[]) {
             }
         });
 
-        const invalids = form.customCdnAddrs.filter(addr => !isValidHost(addr));
+        const invalids = (form.customCdnAddrs ?? []).filter(addr => !isValidHost(addr));
         if (invalids.length) {
             errors.push({
                 field: 'Custom CDN Addresses',
@@ -377,7 +423,7 @@ function validateCustomCdn(form: PanelSettings, errors: ValidationError[]) {
 
 function validateKnockerNoise(form: PanelSettings, errors: ValidationError[]) {
     const regex = /^(none|quic|random|[0-9A-Fa-f]+)$/;
-    if (!regex.test(form.knockerNoiseMode)) {
+    if (!regex.test(form.knockerNoiseMode ?? '')) {
         errors.push({
             field: 'MahsaNG Noise',
             message: [
@@ -389,7 +435,7 @@ function validateKnockerNoise(form: PanelSettings, errors: ValidationError[]) {
 }
 
 function validateXrayNoises(form: PanelSettings, errors: ValidationError[]) {
-    form.xrayUdpNoises.forEach(({ type, packet, delay }) => {
+    (form.xrayUdpNoises ?? []).forEach(({ type, packet = '', delay = '' }) => {
         const [delayMin, delayMax] = delay.split('-').map(Number);
         if (delayMin > delayMax) {
             errors.push({
@@ -480,7 +526,7 @@ function validateUpstreamProxy(form: PanelSettings, errors: ValidationError[]) {
 
 function validateUUID(form: PanelSettings, errors: ValidationError[]) {
     const uuid = form.vlUUID;
-    if (!isValidUUID(uuid)) {
+    if (uuid !== undefined && !isValidUUID(uuid)) {
         errors.push({
             field: `${_VL_CAP_} UUID`,
             message: ['Invalid UUID!']
@@ -490,7 +536,7 @@ function validateUUID(form: PanelSettings, errors: ValidationError[]) {
 
 function validateTrPass(form: PanelSettings, errors: ValidationError[]) {
     const charset = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@$&*_-+;:,.';
-    const pass = form.trPass;
+    const pass = form.trPass ?? '';
     if (![...pass].every(ch => charset.includes(ch))) {
         errors.push({
             field: `${_TR_CAP_} Password`,
@@ -529,7 +575,7 @@ function validateDoH(form: PanelSettings, errors: ValidationError[]) {
 
 function validatePath(form: PanelSettings, errors: ValidationError[]) {
     const charset = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@$&*_-+;:,.';
-    const path = form.securePath;
+    const path = form.securePath ?? '';
     if (![...path].every(ch => charset.includes(ch))) {
         errors.push({
             field: 'Panel - Subscriptions Path',
@@ -549,7 +595,7 @@ function validateCustomDomain(form: PanelSettings, errors: ValidationError[]) {
 }
 
 function validateExtSubs(form: PanelSettings, errors: ValidationError[]) {
-    const invalids = form.customSubs.filter(url => !isValidUrl(url));
+    const invalids = (form.customSubs ?? []).filter(url => !isValidUrl(url));
     if (invalids.length) {
         errors.push({
             field: 'External Raw subscriptions',
@@ -590,7 +636,7 @@ function validateRemoteSettings(form: PanelSettings, errors: ValidationError[]) 
 
 function validatePorts(form: PanelSettings, errors: ValidationError[]) {
     const { httpsPorts } = getGlobals();
-    const tlsPorts = form.ports.filter(port => httpsPorts.includes(port));
+    const tlsPorts = (form.ports ?? []).filter(port => httpsPorts.includes(port));
     
     if (!tlsPorts.length) {
         errors.push({

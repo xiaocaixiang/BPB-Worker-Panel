@@ -1,16 +1,40 @@
 import { safeError } from '@common';
 import { getGlobals } from '@settings';
 
+const PAGES_POLL_ATTEMPTS = 12;
+const PAGES_POLL_INTERVAL_MS = 5000;
+
+async function getPagesProductionBranch(projectName: string): Promise<string> {
+    const { accID, apiToken } = getGlobals();
+
+    try {
+        const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accID}/pages/projects/${projectName}`, {
+            headers: { 'Authorization': `Bearer ${apiToken}` }
+        });
+
+        const data: any = await res.json();
+        return data?.result?.production_branch || 'main';
+    } catch {
+        return 'main';
+    }
+}
+
 export async function deployPages(script: string) {
     const { accID, apiToken, mainDomain } = getGlobals();
     const projectName = mainDomain.split('.')[0];
+    // Uploading without a branch creates a preview deployment, which never replaces
+    // the production Worker, so embedded settings would silently stay unchanged.
+    const branch = await getPagesProductionBranch(projectName);
     const uploadForm = new FormData();
     uploadForm.append('manifest', '{}');
+    uploadForm.append('branch', branch);
     uploadForm.append(
         '_worker.js',
         new Blob([script], { type: 'application/javascript' }),
         '_worker.js'
     );
+
+    let deployment: any;
 
     try {
         const deployRes = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accID}/pages/projects/${projectName}/deployments`, {
@@ -21,8 +45,37 @@ export async function deployPages(script: string) {
 
         const deployData: any = await deployRes.json();
         if (!deployData.success) throw new Error(deployData?.errors?.[0]?.message || JSON.stringify(deployData.errors));
+        deployment = deployData.result;
     } catch (error) {
         throw new Error(`Failed to create Pages deployment: ${safeError(error)}`);
+    }
+
+    if (deployment?.id) await waitForPagesDeployment(projectName, deployment.id);
+}
+
+// Pages deployments are asynchronous. Wait until it becomes production so the panel
+// can report a real failure instead of a false success.
+async function waitForPagesDeployment(projectName: string, deploymentId: string): Promise<void> {
+    const { accID, apiToken } = getGlobals();
+
+    for (let attempt = 0; attempt < PAGES_POLL_ATTEMPTS; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, PAGES_POLL_INTERVAL_MS));
+
+        try {
+            const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accID}/pages/projects/${projectName}/deployments/${deploymentId}`, {
+                headers: { 'Authorization': `Bearer ${apiToken}` }
+            });
+
+            const data: any = await res.json();
+            const status = data?.result?.status;
+
+            if (status === 'created') return;
+            if (status === 'failed' || status === 'cancelled') {
+                throw new Error(`Pages deployment ${status}`);
+            }
+        } catch (error) {
+            if (error instanceof Error && error.message.startsWith('Pages deployment')) throw error;
+        }
     }
 }
 

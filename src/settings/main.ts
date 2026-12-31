@@ -1,25 +1,30 @@
 import { EmbededSettings, MainSettings, PanelSettings } from '#types/settings';
 import { deployPages, getPagesDomains, setPagesDomain } from '@api/pages';
 import { deployWorkers, getWorkerDomains, setWorkerDomain } from '@api/workers';
-import { getGlobals, getMainSettings, getSettings } from '@settings';
+import { getGlobals, getMainSettings, getSettings, getDefaultNAT64Prefixes } from '@settings';
+import { normalizeNAT64Prefixes } from '@utils';
 import { createCNAME, listZones } from '@api/dns';
 import { decompressGzipBase64, safeError } from '@common';
 
 export async function updateMainSettings(newSettings: PanelSettings | null): Promise<Partial<EmbededSettings>> {
     const { accID, accEmail, apiToken, mainDomain, vlUUID, trPass, securePath } = getGlobals();
+    const requestedPrefixes = newSettings ? normalizeNAT64Prefixes(newSettings.prefixes) : [];
+    const prefixes = newSettings
+        ? requestedPrefixes.length ? requestedPrefixes : getDefaultNAT64Prefixes()
+        : normalizeNAT64Prefixes(getMainSettings().prefixes);
     const settings: EmbededSettings = {
         accID,
         accEmail,
         apiToken,
-        vlUUID: newSettings ? newSettings.vlUUID : vlUUID,
-        trPass: newSettings ? newSettings.trPass : trPass,
-        securePath: newSettings ? newSettings.securePath : securePath,
-        proxyIpMode: newSettings ? newSettings.proxyIpMode : 'proxyip',
-        proxyIPs: newSettings ? newSettings.proxyIPs : [],
-        prefixes: newSettings ? newSettings.prefixes : [],
+        vlUUID: newSettings ? newSettings.vlUUID ?? vlUUID : vlUUID,
+        trPass: newSettings ? newSettings.trPass ?? trPass : trPass,
+        securePath: newSettings ? newSettings.securePath ?? securePath : securePath,
+        proxyIpMode: newSettings ? newSettings.proxyIpMode ?? 'proxyip' : 'proxyip',
+        proxyIPs: newSettings ? trimList(newSettings.proxyIPs) : [],
+        prefixes,
         mainDomain,
-        fallback: newSettings ? newSettings.fallback : '',
-        dohUrl: newSettings ? newSettings.dohUrl : ''
+        fallback: newSettings ? newSettings.fallback ?? '' : '',
+        dohUrl: newSettings ? newSettings.dohUrl ?? '' : ''
     };
 
     if (newSettings) {
@@ -41,6 +46,10 @@ export async function updateMainSettings(newSettings: PanelSettings | null): Pro
     } catch (error) {
         throw new Error(`An error occurred while updating Env vars: ${safeError(error)}`);
     }
+}
+
+function trimList(values?: string[] | null): string[] {
+    return (values ?? []).map(value => String(value ?? '').trim()).filter(Boolean);
 }
 
 function compareMainSettings(settings: MainSettings): boolean {

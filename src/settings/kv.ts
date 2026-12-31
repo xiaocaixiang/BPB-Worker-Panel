@@ -26,7 +26,11 @@ export async function getDataset(env: Env): Promise<{
         }
 
         if (VERSION !== settings.panelVersion) {
-            settings = await updateDataset(env);
+            // Same major version: keep the user settings and only add newly introduced keys.
+            // A different major version may have an incompatible schema, so reset instead.
+            settings = isCompatibleVersion(settings.panelVersion)
+                ? await mergeDataset(env, settings)
+                : await updateDataset(env);
         }
 
         let telegramBot: TelegramBot | null = await env.kv.get('telegramBot', { type: 'json' });
@@ -44,6 +48,18 @@ export async function getDataset(env: Env): Promise<{
         console.log(error);
         throw new Error(`An error occurred while getting KV: ${safeError(error)}`);
     }
+}
+
+function isCompatibleVersion(panelVersion?: string): boolean {
+    if (!panelVersion) return false;
+    return panelVersion.split('.')[0] === VERSION.split('.')[0];
+}
+
+// Adds settings introduced by a newer panel release without discarding the current values.
+async function mergeDataset(env: Env, currentSettings: KvSettings): Promise<KvSettings> {
+    const merged: KvSettings = { ...getKvSettings(), ...currentSettings, panelVersion: VERSION };
+    await env.kv.put('proxySettings', JSON.stringify(merged));
+    return merged;
 }
 
 export async function updateDataset(env: Env, newSettings?: PanelSettings): Promise<KvSettings> {

@@ -1,5 +1,5 @@
 import { getSettings } from '@settings';
-import { base64DecodeUtf8, safeError } from '@common';
+import { base64DecodeUtf8, decodeUserInfo, safeError, tryBase64DecodeUtf8 } from '@common';
 import { UpstreamProxy } from '#types/settings';
 
 interface DnsResult {
@@ -157,6 +157,79 @@ export function isIPv6(address: string): boolean {
 export function isIPv4CIDR(value: string) {
     const ipv4CidrRegex = /^(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)(?:\/(?:[0-9]|[1-2][0-9]|3[0-2]))?$/;
     return ipv4CidrRegex.test(value);
+}
+
+// Expands an IPv6 address into its 8 groups, or returns null when it is malformed.
+export function expandIPv6Groups(address: string): number[] | null {
+    if (!address || !/^[0-9A-Fa-f:]+$/.test(address)) return null;
+    const parts = address.split('::');
+    if (parts.length > 2) return null;
+
+    const toGroups = (part: string): number[] | null => {
+        if (part === '') return [];
+        if (part.includes('::') || part.split(':').some(group => !/^[0-9A-Fa-f]{1,4}$/.test(group))) return null;
+        return part.split(':').map(group => parseInt(group, 16));
+    };
+
+    const head = toGroups(parts[0]);
+    const tail = parts.length === 2 ? toGroups(parts[1]) : [];
+    if (!head || !tail) return null;
+    if (parts.length === 1) return head.length === 8 ? head : null;
+
+    const gap = 8 - head.length - tail.length;
+    if (gap < 0) return null;
+    return [...head, ...new Array(gap).fill(0), ...tail];
+}
+
+// The last 32 bits of a NAT64 /96 prefix carry the embedded IPv4 address, so they must be zero.
+const NAT64_PREFIX_GROUPS = 6;
+
+// Accepts "[2a02:898:146:64::]", "2a02:898:146:64::" and "64:ff9b::/96".
+// Returns the canonical "[x:x:x:x::]" form used by the panel, or undefined when unusable.
+export function normalizeNAT64Prefix(value: string): string | undefined {
+    if (!value) return undefined;
+    const trimmed = value.trim();
+    const match = trimmed.match(/^\[?([0-9A-Fa-f:]+)\]?(?:\/(\d{1,3}))?$/);
+    if (!match) return undefined;
+
+    const [, address, prefixLength] = match;
+    if (prefixLength !== undefined && Number(prefixLength) !== 96) return undefined;
+    if (!isIPv6(address.includes('::') ? `[${address}]` : address) && !isIPv6CIDR(address)) return undefined;
+
+    const groups = expandIPv6Groups(address);
+    if (!groups || groups.length !== 8) return undefined;
+    if (groups.slice(NAT64_PREFIX_GROUPS).some(group => group !== 0)) return undefined;
+
+    const prefix = groups
+        .slice(0, NAT64_PREFIX_GROUPS)
+        .map(group => group.toString(16).replace(/^0+(?=.)/, ''));
+
+    // The zero groups are already covered by "::", so drop them to keep the
+    // canonical form readable: [2a02:898:146:64::] instead of [2a02:898:146:64:0:0::].
+    while (prefix.length > 0 && prefix[prefix.length - 1] === '0') prefix.pop();
+
+    return `[${prefix.join(':')}::]`;
+}
+
+export function normalizeNAT64Prefixes(values?: string[] | null): string[] {
+    return (values ?? [])
+        .map(value => normalizeNAT64Prefix(String(value ?? '')))
+        .filter((value): value is string => !!value);
+}
+
+// Embeds an IPv4 address into the last 32 bits of a NAT64 /96 prefix.
+// Returns the bracketed IPv6 literal, or undefined when prefix / address are unusable.
+export function convertIPv4ToNAT64IPv6(ipv4Address: string, prefix: string): string | undefined {
+    const normalizedPrefix = normalizeNAT64Prefix(prefix);
+    if (!normalizedPrefix) return undefined;
+
+    const octets = ipv4Address.split('.').map(Number);
+    if (octets.length !== 4 || octets.some(octet => !Number.isInteger(octet) || octet < 0 || octet > 255)) {
+        return undefined;
+    }
+
+    const hex = octets.map(octet => octet.toString(16).padStart(2, '0'));
+    return `${normalizedPrefix.slice(0, -1)}${hex[0]}${hex[1]}:${hex[2]}${hex[3]}]`;
 }
 
 export function isIPv6CIDR(value: string) {
@@ -321,12 +394,17 @@ Object.prototype.omitEmpty = function <T>(): T | undefined {
 export function extractProxyParams(chainProxy: string) {
     if (!chainProxy) return {};
 
-    let url = new URL(chainProxy);
+    const url = new URL(chainProxy);
     const protocol = url.protocol.slice(0, -1);
     const stdProtocol = protocol === 'ss' ? _SS_ : protocol.replace('socks5', 'socks');
+    // Percent-encoded userinfo would otherwise keep "%3D" instead of the Base64 padding "=".
+    const username = decodeUserInfo(url.username);
 
     if (stdProtocol === _VM_) {
-        const config = JSON.parse(base64DecodeUtf8(url.host));
+        // URL parsing lower-cases the host, which corrupts the case-sensitive Base64 payload,
+        // so the VMess link is read from the raw string instead.
+        const payload = chainProxy.slice(chainProxy.indexOf('//') + 2).split(/[?#]/)[0];
+        const config = JSON.parse(base64DecodeUtf8(payload));
         return {
             protocol: stdProtocol,
             uuid: config.id,
@@ -368,16 +446,16 @@ export function extractProxyParams(chainProxy: string) {
     switch (stdProtocol) {
         case _VL_:
             return parseParams(true, {
-                uuid: url.username
+                uuid: username
             });
 
         case _TR_:
             return parseParams(true, {
-                password: url.username
+                password: username
             });
 
         case _SS_:
-            const auth = base64DecodeUtf8(url.username);
+            const auth = tryBase64DecodeUtf8(username) ?? username;
             const [first, ...rest] = auth.split(':');
             return parseParams(true, {
                 method: first,
@@ -387,12 +465,14 @@ export function extractProxyParams(chainProxy: string) {
         case 'socks':
         case 'http':
             let user, pass;
-            try {
-                const userInfo = base64DecodeUtf8(url.username);
-                if (userInfo.includes(':')) [user, pass] = userInfo.split(':');
-            } catch (error) {
-                user = url.username;
-                pass = url.password;
+            const userInfo = tryBase64DecodeUtf8(username);
+            if (userInfo?.includes(':')) {
+                const parts = userInfo.split(':');
+                user = parts.shift();
+                pass = parts.join(':');
+            } else {
+                user = username || undefined;
+                pass = decodeUserInfo(url.password) || undefined;
             }
 
             return parseParams(false, {

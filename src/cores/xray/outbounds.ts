@@ -26,6 +26,7 @@ import {
     Noise,
     FreedomSettings,
     WireguardSettings,
+    Multiplex,
     Fingerprint,
     TransportType,
     DomainStrategy,
@@ -35,22 +36,35 @@ import {
     XhttpSettings
 } from '#types/xray';
 
-function buildOutbound<T>(
+const MULTIPLEX_CONCURRENCY = 8;
+const MULTIPLEX_XUDP_CONCURRENCY = 16;
+
+function buildOutbound<T extends object>(
     protocol: string,
     tag: string,
     enableMux: boolean,
     settings: T,
     streamSettings?: StreamSettings
 ): Outbound {
+    // Xray >= 26.12.22 dropped the outbound level "mux" in favor of "settings.multiplex",
+    // which only VLESS and VMess support. Both are emitted so every core version keeps working.
+    const multiplex: Multiplex | undefined = enableMux && (protocol === _VL_ || protocol === _VM_)
+        ? {
+            maxInnerConns: MULTIPLEX_CONCURRENCY,
+            xudpMaxInnerConns: MULTIPLEX_XUDP_CONCURRENCY,
+            xudpProxyUDP443: 'reject'
+        }
+        : undefined;
+
     return {
         protocol,
         mux: enableMux ? {
             enabled: true,
-            concurrency: 8,
-            xudpConcurrency: 16,
+            concurrency: MULTIPLEX_CONCURRENCY,
+            xudpConcurrency: MULTIPLEX_XUDP_CONCURRENCY,
             xudpProxyUDP443: 'reject'
         } : undefined,
-        settings: settings,
+        settings: multiplex ? { ...settings, multiplex } : settings,
         streamSettings,
         tag
     } as Outbound;
@@ -65,12 +79,13 @@ export function buildFreedomOutbound(
     packets?: FragmentPacket
 ): Outbound {
     const { enableTFO, enableIPv6 } = getSettings();
-    const freedomSettings: FreedomSettings = {
-        domainStrategy: isFragment ? undefined : enableIPv6 ? 'UseIPv4v6' : 'UseIPv4'
-    };
+    const domainStrategy: DomainStrategy = isFragment ? 'UseIP' : enableIPv6 ? 'UseIPv4v6' : 'UseIPv4';
+    // "freedom.domainStrategy" is deprecated and gets migrated to "sockopt.domainStrategy"
+    // by newer cores, so both are set to keep older cores working as well.
+    const freedomSettings: FreedomSettings = { domainStrategy };
 
     const streamSettings: StreamSettings = {
-        sockopt: isFragment ? buildSockopt(true, enableTFO, 'UseIP') : undefined,
+        sockopt: buildSockopt(true, enableTFO, domainStrategy),
         finalmask: buildFinalMask(isFragment, isUdpNoises, length, interval, packets)
     };
 
@@ -122,24 +137,16 @@ export function buildWebsocketOutbound(
     };
 
     if (protocol === _VL_) return buildOutbound<VlessSettings>(protocol, tag, false, {
-        vnext: [{
-            address,
-            port,
-            users: [
-                {
-                    id: vlUUID,
-                    encryption: 'none'
-                }
-            ]
-        }]
+        address,
+        port,
+        id: vlUUID,
+        encryption: 'none'
     }, streamSettings);
 
     return buildOutbound<TrojanSettings>(protocol, tag, false, {
-        servers: [{
-            address,
-            port,
-            password: trPass
-        }]
+        address,
+        port,
+        password: trPass
     }, streamSettings);
 }
 
@@ -234,58 +241,42 @@ export function buildChainOutbound(): Outbound | undefined {
         case 'http':
         case 'socks':
             return buildOutbound<HttpSocksSettings>(protocol, 'chain', enableMux, {
-                servers: [{
-                    address,
-                    port,
-                    users: [{
-                        user,
-                        pass
-                    }]
-                }]
+                address,
+                port,
+                user,
+                pass
             }, streamSettings);
 
         case _SS_:
             return buildOutbound<ShadowsocksSettings>(protocol, 'chain', enableMux, {
-                servers: [{
-                    address,
-                    port,
-                    method,
-                    password
-                }]
+                address,
+                port,
+                method,
+                password
             }, streamSettings);
 
         case _VL_:
             return buildOutbound<VlessSettings>(protocol, 'chain', enableMux, {
-                vnext: [{
-                    address,
-                    port,
-                    users: [{
-                        id: uuid,
-                        flow: flow,
-                        encryption: encryption ?? 'none'
-                    }]
-                }]
+                address,
+                port,
+                id: uuid,
+                flow: flow,
+                encryption: encryption ?? 'none'
             }, streamSettings);
 
         case _VM_:
             return buildOutbound<VmessSettings>(protocol, 'chain', enableMux, {
-                vnext: [{
-                    address,
-                    port,
-                    users: [{
-                        id: uuid,
-                        security: 'auto'
-                    }]
-                }]
+                address,
+                port,
+                id: uuid,
+                security: 'auto'
             }, streamSettings);
 
         case _TR_:
             return buildOutbound<TrojanSettings>(protocol, 'chain', enableMux, {
-                servers: [{
-                    address,
-                    port,
-                    password
-                }]
+                address,
+                port,
+                password
             }, streamSettings);
 
         default:

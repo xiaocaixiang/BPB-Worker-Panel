@@ -1,3 +1,33 @@
+# 🛠 Fork patch release v5.1.2 (BPB v5.1.1 based)
+
+## Xray-core >= 26.12.22 compatibility
+
+Xray removed the nested outbound formats, so every downloaded/subscription Xray config failed to start with:
+`The feature VLESS outbound "settings.vnext" has been removed and migrated to flat "settings"`.
+
+- All Xray outbounds are now generated in the flat form (VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP).
+- Chain proxy multiplexing is emitted as `settings.multiplex` (new cores) next to the legacy `mux` (older cores).
+- `freedom.domainStrategy` is also set as `streamSettings.sockopt.domainStrategy`, which is where new cores migrate it.
+- Added `tests/xray-compat.mjs`, which generates every panel Xray config and validates each one with a real Xray binary
+  (`XRAY_BIN=./xray node tests/xray-compat.mjs`).
+
+## Settings fixes
+
+- NAT64 Prefixes: `[IPv6]`, plain `IPv6` and `IPv6/96` are all accepted and normalized to `[IPv6]`; prefixes whose
+  last 32 bits are not zero are rejected with a clear message instead of silently doing nothing.
+- Saving Proxy IP / NAT64 / Fallback / DoH no longer depends on an unannounced Pages deployment: uploads now target
+  the project production branch and wait until the deployment is created.
+- A failed script re-deploy is reported as a warning; the KV part of the settings is still saved.
+- Missing/undefined list settings can no longer crash validation or the panel UI, so one bad field no longer blocks saving.
+- Upgrading inside the same major version keeps existing settings instead of resetting them.
+
+## Chain proxy fixes
+
+- `ss://`, `socks://` and `http://` chain links whose Base64 credentials contain padding (`=`) are parsed correctly
+  (userinfo was percent-encoded, `%3D` broke the decode).
+- `vmess://` chain links are read from the raw link, because URL parsing lower-cases the host and corrupts Base64.
+- Invalid chain links now produce a validation error instead of a 500 response.
+
 # 🎉 BPB Next Generation
 
 This version can only be deployed using [ONE-CLICK online BPB Wizard](https://wizard.bpb-panel.workers.dev) and you can UPDATE and DELETE your panel from panel itself!
