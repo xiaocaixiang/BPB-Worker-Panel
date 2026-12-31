@@ -30,8 +30,9 @@ Object.assign(globalThis, {
     _public_proxy_ip_: atob('YnBiLnlvdXNlZi5pc2VnYXJvLmNvbQ=='),
 });
 
+// The Wizard embeds an empty "prefixes" list, so these are the prefixes the panel falls back to.
+// Both are USA NAT64 /96 prefixes; see docs/NAT64Prefixes.md for the full list.
 const DEFAULT_NAT64_PREFIXES = [
-    '[2a02:898:146:64::]',
     '[2602:fc59:b0:64::]',
     '[2602:fc59:11:64::]'
 ];

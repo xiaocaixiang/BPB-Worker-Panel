@@ -1,4 +1,4 @@
-# Fork patch release v5.1.2 (BPB v5.1.1 based)
+# Fork patch release v5.1.3 (BPB v5.1.1 based)
 
 Everything below is what this fork changes on top of upstream BPB Panel v5.1.1.
 
@@ -45,6 +45,9 @@ Xray >= 26.11.9 rejects an unencrypted VLESS / Trojan outbound to a public addre
 - Saving Proxy IP / NAT64 / Fallback / DoH no longer depends on an unannounced Pages deployment: uploads now target
   the project production branch and wait until the deployment is created.
 - A failed script re-deploy is reported as a warning; the KV part of the settings is still saved.
+- A deployed panel with no NAT64 prefix - which is the normal case, because BPB Wizard embeds `prefixes: []` -
+  now falls back to `[2602:fc59:b0:64::]` and `[2602:fc59:11:64::]` instead of leaving the NAT64 mode unusable.
+  `docs/NAT64Prefixes.md` marks these two, and the panel field placeholder shows one of them.
 - Missing/undefined list settings can no longer crash validation or the panel UI, so one bad field no longer blocks saving.
 - Upgrading inside the same major version keeps existing settings instead of resetting them.
 - The NAT64 fallback path no longer leaves an unhandled rejection when the target domain has no IPv4 record:

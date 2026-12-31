@@ -24,7 +24,8 @@ writeFileSync(bundlePath, bundle.outputFiles[0].text);
 const mod = await import(pathToFileURL(bundlePath).href);
 const {
     init, setSettings, getSettings, validateSettings, extractProxyParams,
-    normalizeNAT64Prefix, convertIPv4ToNAT64IPv6, toRealityKey, getURLConfigs, getXrCustomConfigs
+    normalizeNAT64Prefix, convertIPv4ToNAT64IPv6, toRealityKey, getURLConfigs, getXrCustomConfigs,
+    getDefaultNAT64Prefixes
 } = mod;
 
 globalThis.fetch = async (url) => {
@@ -78,6 +79,9 @@ check('prefix /48 rejected', normalizeNAT64Prefix('2a02:898::/48'), undefined);
 check('prefix with host bits rejected', normalizeNAT64Prefix('2a02:898:146:64:0:0:1:2'), undefined);
 check('prefix garbage rejected', normalizeNAT64Prefix('not-a-prefix'), undefined);
 check('prefix empty', normalizeNAT64Prefix(''), undefined);
+
+check('default prefixes are the two USA ones', getDefaultNAT64Prefixes(), ['[2602:fc59:b0:64::]', '[2602:fc59:11:64::]']);
+check('default prefixes are already normalized', getDefaultNAT64Prefixes().every(p => normalizeNAT64Prefix(p) === p), true);
 
 check('nat64 convert bracketed', convertIPv4ToNAT64IPv6('104.16.1.2', '[2a02:898:146:64::]'), '[2a02:898:146:64::6810:0102]');
 check('nat64 convert bare', convertIPv4ToNAT64IPv6('104.16.1.2', '2a02:898:146:64::'), '[2a02:898:146:64::6810:0102]');
