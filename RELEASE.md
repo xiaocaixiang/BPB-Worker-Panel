@@ -34,6 +34,9 @@ Xray >= 26.11.9 rejects an unencrypted VLESS / Trojan outbound to a public addre
 - Releases are published automatically: pushing a `v<version>` tag (or running the Build and Release workflow
   manually) builds `worker.js` and creates the GitHub release. The fork had no release before, which is why
   the install scripts and the panel update could not download anything.
+- A non blocking `Validate generated Xray configs` job generates every panel config and loads each one with a real
+  (pinned) Xray core, so a future core release that changes the accepted config format is caught by CI.
+  GitHub disabled Actions on both forks by default, so it has to be enabled once under Settings - Actions.
 
 ## Settings fixes
 

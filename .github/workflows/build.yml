@@ -9,6 +9,10 @@ on:
     tags:
       - 'v*'
 
+env:
+  # Pinned so the config compatibility check is reproducible; bump it together with the client you support.
+  XRAY_VERSION: 26.12.31
+
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
@@ -75,3 +79,35 @@ jobs:
           promote: ${{ !contains(steps.tag.outputs.TAG, '-') }}
           make_latest: ${{ !contains(steps.tag.outputs.TAG, '-') }}
           body: ${{ steps.read_release.outputs.RELEASE_BODY }}
+
+  # Informational check: every Xray config the panel generates must load in a real Xray core.
+  # It never blocks a release, because the pinned core version or the geo data files can change.
+  xray-compat:
+    name: Validate generated Xray configs
+    runs-on: ubuntu-latest
+    continue-on-error: true
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Download Xray
+        run: |
+          curl -fsSL -o /tmp/xray.zip "https://github.com/XTLS/Xray-core/releases/download/v${XRAY_VERSION}/Xray-linux-64.zip"
+          mkdir -p /tmp/xray
+          unzip -q /tmp/xray.zip -d /tmp/xray
+          chmod +x /tmp/xray/xray
+
+      - name: Unit checks
+        run: npm test
+
+      - name: Validate every generated config
+        run: XRAY_BIN=/tmp/xray/xray npm run test:xray
