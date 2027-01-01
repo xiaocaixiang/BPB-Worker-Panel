@@ -99,6 +99,9 @@ Xray >= 26.11.9 rejects an unencrypted VLESS / Trojan outbound to a public addre
 - `package-lock.json` is no longer git-ignored, and every CI job installs with `npm ci`. Before this, each run
   resolved its own dependency versions, so the same commit could build different `worker.js` files (403,942 B
   locally vs 404,635 B in CI for v5.1.6).
+- `scripts/build.js` normalizes line endings of every inlined asset and pins the gzip OS byte, because a
+  Windows checkout and a Linux checkout otherwise produce different bytes for the same commit. A local
+  Windows build is now byte identical to the CI artifact (404,680 B, compared byte by byte against the published v5.1.7 asset).
 
 ## Deprecation warnings: what is intentionally kept
 

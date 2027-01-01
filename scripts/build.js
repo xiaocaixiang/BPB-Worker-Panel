@@ -8,6 +8,16 @@ import { minify as htmlMinify } from 'html-minifier';
 import pkg from '../package.json' with { type: 'json' };
 import { gzipSync } from 'zlib';
 
+// The build has to produce the same bytes on every machine, but a git checkout differs in line
+// endings and zlib records the build OS inside every gzip header.
+const LF = (text) => text.replaceAll(String.fromCharCode(13, 10), String.fromCharCode(10));
+
+function gzipStable(data) {
+    const gz = gzipSync(data, { level: 9 });
+    gz[9] = 3; // the gzip OS byte, pinned to Unix
+    return gz;
+}
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = pathDirname(__filename);
 
@@ -29,13 +39,13 @@ async function processHtmlPages() {
         const dir = pathDirname(relativeIndexPath);
         const base = (file) => join(ASSET_PATH, dir, file);
 
-        const indexHtml = readFileSync(base('index.html'), 'utf8');
+        const indexHtml = LF(readFileSync(base('index.html'), 'utf8'));
         let html = indexHtml.replaceAll('__VERSION__', pkg.version);
 
         if (dir !== 'error') {
-            const css = readFileSync(base('style.css'), 'utf8');
+            const css = LF(readFileSync(base('style.css'), 'utf8'));
 
-            const script = readFileSync(base('script.js'), 'utf8');
+            const script = LF(readFileSync(base('script.js'), 'utf8'));
             const { code } = await jsMinify(script);
 
             html = html
@@ -49,7 +59,7 @@ async function processHtmlPages() {
             minifyCSS: true
         });
 
-        const compressed = gzipSync(minifiedHtml, { level: 9 });
+        const compressed = gzipStable(minifiedHtml);
         result[dir] = compressed.toString('base64');
     }
 
@@ -61,7 +71,7 @@ async function buildWorker() {
     const htmls = await processHtmlPages();
     const faviconBase64 = readFileSync('./src/assets/favicon.ico').toString('base64');
 
-    const code = await build({
+    const bundled = await build({
         entryPoints: [join(__dirname, '../src/worker.ts')],
         bundle: true,
         format: 'esm',
@@ -78,7 +88,7 @@ async function buildWorker() {
 
     console.log(`${success} Worker built successfuly!`);
 
-    const { code: script } = await jsMinify(code.outputFiles[0].text, {
+    const { code: script } = await jsMinify(LF(bundled.outputFiles[0].text), {
         module: true,
         output: {
             comments: false
@@ -91,7 +101,7 @@ async function buildWorker() {
 
     console.log(`${success} Worker minified successfuly!`);
 
-    const base64Gzip = gzipSync(script, { level: 9 }).toString("base64");
+    const base64Gzip = gzipStable(script).toString("base64");
 
     const embededContents = {
         SOURCE_CONTENT: base64Gzip,
