@@ -1,0 +1,370 @@
+#!/usr/bin/env node
+// End-to-end checks driven through the real worker entry point (default.fetch), with a mocked KV and
+// mocked outbound network. Covers routing, login/session auth, settings saving, and every
+// subscription / config download route the panel offers.
+// Run: node tests/e2e.mjs
+import { build } from 'esbuild';
+import { gzipSync } from 'zlib';
+import { mkdirSync, rmSync, writeFileSync } from 'fs';
+import { join, dirname as pathDirname } from 'path';
+import { fileURLToPath, pathToFileURL } from 'url';
+import pkg from '../package.json' with { type: 'json' };
+
+const __dirname = pathDirname(fileURLToPath(import.meta.url));
+const OUT_DIR = join(__dirname, '..', '.xray-test', 'e2e');
+const SP = 'secret';
+const BASE = 'https://subtest.account.workers.dev';
+const TLS_PORTS = [443, 8443, 2053, 2083, 2087, 2096];
+
+rmSync(OUT_DIR, { recursive: true, force: true });
+mkdirSync(OUT_DIR, { recursive: true });
+
+const bundle = await build({
+    entryPoints: [join(__dirname, 'harness-entry.ts')],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    target: 'esnext',
+    write: false,
+    logLevel: 'silent',
+    alias: { 'cloudflare:sockets': join(__dirname, 'cf-sockets-stub.mjs') },
+    define: { VERSION: JSON.stringify(pkg.version) },
+    tsconfig: join(__dirname, '..', 'tsconfig.json')
+});
+
+const bundlePath = join(OUT_DIR, 'harness.mjs');
+writeFileSync(bundlePath, bundle.outputFiles[0].text);
+const { panelWorker } = await import(pathToFileURL(bundlePath).href);
+
+const gz = (text) => Buffer.from(gzipSync(text)).toString('base64');
+const EMBEDED = {
+    accID: 'acc', accEmail: 'Owner@Example.com', apiToken: 'bogus-cf-token',
+    vlUUID: '11111111-1111-4111-a111-111111111111',
+    trPass: '22222222-2222-2222-2222-222222222222',
+    securePath: SP,
+    proxyIpMode: 'proxyip',
+    proxyIPs: ['1.1.1.1'],
+    prefixes: ['[2602:fc59:b0:64::]'],
+    mainDomain: 'subtest.account.workers.dev',
+    fallback: 'fallback.example.com',
+    dohUrl: 'https://cloudflare-dns.com/dns-query'
+};
+
+globalThis.EMBEDED_SETTINGS = EMBEDED;
+globalThis.SOURCE_CONTENT = gz('// stub');
+globalThis.PANEL_HTML_CONTENT = gz('<html><body>PANEL PAGE OK</body></html>');
+globalThis.LOGIN_HTML_CONTENT = gz('<html><body>LOGIN PAGE OK</body></html>');
+globalThis.ERROR_HTML_CONTENT = gz('<html><body>ERROR PAGE OK :: __ERROR_MESSAGE__</body></html>');
+globalThis.PROXY_IP_HTML_CONTENT = gz('<html><body>PROXY IP PAGE OK</body></html>');
+globalThis.ICON_CONTENT = '';
+
+const outbound = [];
+const apiPayloads = [];
+globalThis.fetch = async (input, init) => {
+    const url = new URL(typeof input === 'string' ? input : input.url);
+    outbound.push(url.href);
+
+    if (url.hostname === 'cloudflare-dns.com') {
+        const type = url.searchParams.get('type');
+        const name = url.searchParams.get('name');
+        const Answer = type === 'A'
+            ? [{ type: 1, data: '104.16.' + (name.length % 200) + '.1' }]
+            : type === 'AAAA' ? [{ type: 28, data: '2606:4700:4700::1111' }] : undefined;
+
+        return new Response(JSON.stringify({ Status: 0, AD: true, Name: name, Answer }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/dns-json' }
+        });
+    }
+
+    if (url.hostname === 'fallback.example.com') {
+        return new Response('<html><body>fallback ok</body></html>', {
+            status: 200,
+            headers: { 'Content-Type': 'text/html; charset=utf-8' }
+        });
+    }
+
+    if (url.hostname === 'api.cloudflare.com') {
+        const body = init && init.body;
+        let text = '';
+        if (typeof body === 'string') {
+            text = body;
+        } else if (body && typeof body.entries === 'function') {
+            for (const [key, value] of body.entries()) {
+                if (typeof value === 'string') {
+                    text += key + '=' + value + '\n';
+                } else if (value && typeof value.text === 'function') {
+                    text += key + '=' + await value.text() + '\n';
+                }
+            }
+        }
+        apiPayloads.push(text);
+
+        return new Response(JSON.stringify({
+
+            success: false,
+            errors: [{ code: 10000, message: 'mocked Cloudflare API rejection' }]
+        }), { status: 403, headers: { 'Content-Type': 'application/json' } });
+    }
+
+    throw new Error('unexpected outbound call: ' + url.href);
+};
+
+const WARP_ACCOUNTS = [
+    {
+        privateKey: '4NyxMUme2zGv5r3QWI0hJBlNglm1J/thoCE55PK29G8=',
+        publicKey: 'bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=',
+        warpIPv6: '2606:4700:110:8fd2:11f3:8e67:11d4:3704/128',
+        reserved: 'N16D'
+    },
+    {
+        privateKey: 'aPQwXZBOndL0km0Swo0ArDOoy3bjeZzTu+/d4YHxW04=',
+        publicKey: 'bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=',
+        warpIPv6: '2606:4700:110:859d:1029:4dfa:bf63:ff08/128',
+        reserved: 'SmWi'
+    }
+];
+
+const store = new Map([['warpAccounts', JSON.stringify(WARP_ACCOUNTS)]]);
+const env = {
+    kv: {
+        get: async (key, options) => {
+            const raw = store.get(key);
+            if (raw === undefined || raw === null) return null;
+            return options && options.type === 'json' ? JSON.parse(raw) : raw;
+        },
+        put: async (key, value) => { store.set(key, String(value)); },
+        delete: async (key) => { store.delete(key); }
+    }
+};
+
+let cookie = '';
+async function req(path, init) {
+    const options = { ...(init ?? {}) };
+    options.headers = { ...(init && init.headers ? init.headers : {}) };
+    if (cookie) options.headers.Cookie = cookie;
+
+    const response = await panelWorker.fetch(new Request(BASE + path, options), env);
+if (process.env.E2E_VERBOSE) console.log('>>', (options.method ?? 'GET'), path, response.status);
+    const body = await response.text();
+    const setCookie = response.headers.get('Set-Cookie');
+    if (setCookie && setCookie.startsWith('jwtToken=')) cookie = setCookie.split(';')[0];
+
+    return {
+        status: response.status,
+        body,
+        location: response.headers.get('Location'),
+        json: () => {
+            try {
+                return JSON.parse(body);
+            } catch {
+                return { parseError: body.slice(0, 240) };
+            }
+        }
+    };
+}
+
+const asJson = (payload) => ({ body: JSON.stringify(payload), headers: { 'Content-Type': 'application/json' } });
+
+
+// The raw subscriptions are base64 for most clients, so normalize before checking lines.
+function decodeLinks(text) {
+    const trimmed = text.trim();
+    if (trimmed.includes('://')) return trimmed.split('\n');
+    try {
+        const decoded = Buffer.from(trimmed, 'base64').toString('utf8');
+        return decoded.includes('://') ? decoded.trim().split('\n') : [];
+    } catch {
+        return [];
+    }
+}
+let passed = 0;
+const failures = [];
+function expect(name, condition, detail) {
+    if (condition) {
+        passed++;
+        return;
+    }
+
+    failures.push(name + (detail ? ' -- ' + detail : ''));
+}
+
+// ---------- anonymous behaviour ----------
+const home = await req('/');
+expect('root serves the fallback site', home.status === 200 && home.body.includes('fallback ok'), home.status + ' ' + home.body.slice(0, 60));
+expect('fallback rewrites the hostname only', outbound.some(href => href.startsWith('https://fallback.example.com/')), outbound[0]);
+
+const unknownPath = await req('/' + SP + '/nothing-here');
+expect('unknown panel path falls back too', unknownPath.status === 200 && unknownPath.body.includes('fallback ok'), String(unknownPath.status));
+
+const bootstrapPanel = await req('/' + SP + '/panel');
+expect('panel is reachable before a password exists', bootstrapPanel.status === 200 && bootstrapPanel.body.includes('PANEL PAGE OK'), String(bootstrapPanel.status));
+
+const subAnonymous = await req('/' + SP + '/sub/raw?app=xray');
+expect('raw subscription is link-guarded, not session-guarded', subAnonymous.status === 200 && decodeLinks(subAnonymous.body).length > 0, String(subAnonymous.status));
+
+const proxyIpAnonymous = await req('/' + SP + '/proxy-ip');
+expect('proxy-ip page redirects to login when anonymous', proxyIpAnonymous.status === 302 && String(proxyIpAnonymous.location).endsWith('/' + SP + '/login'), proxyIpAnonymous.status + ' ' + proxyIpAnonymous.location);
+
+const settingsAnonymous = await req('/' + SP + '/panel/settings');
+expect('settings API requires a session', settingsAnonymous.status === 401, String(settingsAnonymous.status));
+
+const saveAnonymous = await req('/' + SP + '/panel/update-settings', { method: 'PUT', ...asJson({ ports: [443] }) });
+expect('settings cannot be written anonymously', saveAnonymous.status === 401, String(saveAnonymous.status));
+
+// ---------- login ----------
+const firstPassword = await req('/' + SP + '/panel/reset-password', { method: 'POST', ...asJson({ username: 'owner@example.com', password: 'Test-Pass-123' }) });
+expect('first password can be set with the account email', firstPassword.status === 200 && firstPassword.json().success === true, firstPassword.status + ' ' + firstPassword.body.slice(0, 120));
+
+const wrongUser = await req('/' + SP + '/panel/reset-password', { method: 'POST', ...asJson({ username: 'attacker@example.com', password: 'x' }) });
+expect('password reset cannot be reused by another account', wrongUser.status === 401, String(wrongUser.status));
+
+const panelLocked = await req('/' + SP + '/panel');
+expect('panel needs a session once a password exists', panelLocked.status === 302 && String(panelLocked.location).endsWith('/' + SP + '/login'), String(panelLocked.status));
+
+const loginPage = await req('/' + SP + '/login');
+expect('login page renders', loginPage.status === 200 && loginPage.body.includes('LOGIN PAGE OK'), String(loginPage.status));
+
+const badLogin = await req('/' + SP + '/login/authenticate', { method: 'POST', ...asJson({ username: 'owner@example.com', password: 'nope' }) });
+expect('wrong credentials are rejected', badLogin.status === 401, String(badLogin.status));
+
+const goodLogin = await req('/' + SP + '/login/authenticate', { method: 'POST', ...asJson({ username: 'owner@example.com', password: 'Test-Pass-123' }) });
+expect('credentials issue a session cookie', goodLogin.status === 200 && cookie.startsWith('jwtToken='), goodLogin.status + ' ' + cookie.slice(0, 24));
+
+const panelAuthed = await req('/' + SP + '/panel');
+expect('panel renders with the session', panelAuthed.status === 200 && panelAuthed.body.includes('PANEL PAGE OK'), String(panelAuthed.status));
+
+// ---------- settings round trip ----------
+const settings = await req('/' + SP + '/panel/settings');
+const settingsBody = settings.json();
+expect('settings API answers the session', settings.status === 200 && settingsBody.success === true, String(settings.status));
+expect('settings API reports the password is set', settingsBody.body?.isPassSet === true, JSON.stringify(settingsBody.body?.isPassSet));
+expect('settings API returns the embedded NAT64 prefixes', JSON.stringify(settingsBody.body?.proxySettings?.prefixes) === JSON.stringify(['[2602:fc59:b0:64::]']), JSON.stringify(settingsBody.body?.proxySettings?.prefixes));
+expect('settings API lists every subscription tab', Boolean(settingsBody.body?.subscriptions?.raw && settingsBody.body?.subscriptions?.['warp-pro']), Object.keys(settingsBody.body?.subscriptions ?? {}).join(','));
+
+const dataset = settingsBody.body.proxySettings;
+const saved = await req('/' + SP + '/panel/update-settings', {
+    method: 'PUT',
+    ...asJson({ ...dataset, prefixes: ['2602:fc59:11:64::', '64:ff9b::'], ports: [443, 8443], protocols: 'vless,trojan' })
+});
+const savedBody = saved.json();
+if (process.env.E2E_VERBOSE) console.log('SAVE RESPONSE:', saved.status, JSON.stringify(savedBody).slice(0, 900));
+expect('settings save is accepted', saved.status === 200 && savedBody.success === true, saved.status + ' ' + saved.body.slice(0, 160));
+expect('failed re-deploy is reported as a warning, not a failure', String(savedBody.message).includes('could not be applied to the deployment'), String(savedBody.message).slice(0, 140));
+expect('the deployment attempt really reached the Cloudflare API', outbound.some(href => href.includes('api.cloudflare.com')), 'no api call recorded');
+
+const kvDump = JSON.parse(store.get('proxySettings') ?? '{}');
+expect('KV keeps the settings that live in KV even when the re-deploy fails',
+    JSON.stringify(kvDump.ports) === JSON.stringify([443, 8443]) && JSON.stringify(kvDump.protocols) === JSON.stringify('vless,trojan'),
+    JSON.stringify(kvDump.ports) + ' / ' + JSON.stringify(kvDump.protocols));
+expect('the re-deploy really carries the new NAT64 prefixes into the deployed script',
+    apiPayloads.some(payload => payload.includes('EMBEDED_SETTINGS') && payload.includes('[2602:fc59:11:64::]') && payload.includes('[64:ff9b::]')),
+    'payload lengths: ' + apiPayloads.map(payload => payload.length).join(','));
+
+const badSave = await req('/' + SP + '/panel/update-settings', { method: 'PUT', ...asJson({ ...dataset, prefixes: ['not-an-ipv6-prefix'] }) });
+expect('invalid NAT64 prefix is rejected with a field error', badSave.status === 400 && JSON.stringify(badSave.body).includes('NAT64 Prefixes'), badSave.status + ' ' + badSave.body.slice(0, 140));
+
+const brokenJson = await req('/' + SP + '/panel/update-settings', { method: 'PUT', body: '{ not json' });
+expect('malformed body does not crash the worker', brokenJson.status === 500 && brokenJson.body.length > 0, String(brokenJson.status));
+
+// ---------- every subscription route ----------
+const subRoutes = [
+    ['normal?app=xray', 'json-array'],
+    ['normal?app=sing-box', 'json-object'],
+    ['normal?app=clash', 'json-object'],
+    ['fragment?app=xray', 'json-array'],
+    ['fragment?app=sing-box', 'json-object'],
+    ['raw?app=xray', 'links'],
+    ['raw?app=sing-box', 'links'],
+    ['warp?app=xray', 'json-array'],
+    ['warp?app=sing-box', 'json-object'],
+    ['warp?app=clash', 'json-object'],
+    ['warp?app=wireguard', 'text'],
+    ['warp-pro?app=xray', 'json-array'],
+    ['warp-pro?app=xray-knocker', 'json-array'],
+    ['warp-pro?app=clash', 'json-object'],
+    ['warp-pro?app=amnezia', 'text'],
+    ['share-settings', 'base64-json']
+];
+
+for (const [route, shape] of subRoutes) {
+    const res = await req('/' + SP + '/sub/' + route);
+    let ok = res.status === 200 && res.body.length > 0;
+    let detail = String(res.status) + ' len=' + res.body.length;
+
+    if (ok && shape === 'json-array') {
+        try { ok = Array.isArray(JSON.parse(res.body)) && JSON.parse(res.body).length > 0; } catch { ok = false; }
+    } else if (ok && shape === 'json-object') {
+        try { ok = typeof JSON.parse(res.body) === 'object'; } catch { ok = false; }
+    } else if (ok && shape === 'links') {
+        const lines = decodeLinks(res.body);
+        ok = lines.length > 0 && lines.every(line => /^(vless|trojan|ss|socks|http)s?:\/\//.test(line));
+        detail = lines.length + ' links';
+    } else if (ok && shape === 'base64-json') {
+        try { ok = typeof JSON.parse(Buffer.from(res.body, 'base64').toString('utf8')) === 'object'; } catch { ok = false; }
+    }
+
+    expect('subscription ' + route, ok, detail);
+}
+
+const leaked = await req('/' + SP + '/sub/normal?app=nonsense');
+expect('unknown app never falls through to share-settings', leaked.body.includes('fallback ok'), leaked.body.slice(0, 80));
+expect('unknown app does not dump the panel settings', !leaked.body.includes('vlUUID') && !leaked.body.includes('trPass'), leaked.body.slice(0, 80));
+
+const clashRaw = await req('/' + SP + '/sub/raw?app=clash');
+expect('clash on the raw tab falls back instead of leaking another config', clashRaw.body.includes('fallback ok'), clashRaw.body.slice(0, 80));
+
+const unknownTab = await req('/' + SP + '/sub/whatever?app=xray');
+expect('unknown subscription tab falls back', unknownTab.body.includes('fallback ok'), unknownTab.body.slice(0, 80));
+
+const xrayConfigs = JSON.parse((await req('/' + SP + '/sub/normal?app=xray')).body);
+const flatOutbounds = xrayConfigs.flatMap(config => config.outbounds ?? [])
+    .filter(outbound => ['vless', 'trojan'].includes(outbound.protocol));
+expect('Xray configs never use the removed vnext form', !JSON.stringify(xrayConfigs).includes('vnext'), 'vnext found');
+expect('Xray proxy outbounds are always TLS ports',
+    flatOutbounds.length > 0 && flatOutbounds.every(o => TLS_PORTS.includes(o.settings?.port)), JSON.stringify([...new Set(flatOutbounds.map(o => o.settings?.port))]));
+expect('Xray configs carry flat settings with an address',
+    flatOutbounds.every(o => typeof o.settings?.address === 'string' && o.settings.address.length > 0), 'settings.address missing');
+
+const singBoxConfig = JSON.parse((await req('/' + SP + '/sub/normal?app=sing-box')).body);
+const sbProxies = (singBoxConfig.outbounds ?? []).filter(o => ['vless', 'trojan'].includes(o.type));
+expect('sing-box outbounds keep a websocket transport',
+    sbProxies.length > 0 && sbProxies.every(o => o.transport?.type === 'ws'), JSON.stringify(sbProxies.map(o => o.transport?.type)));
+
+const clashConfig = JSON.parse((await req('/' + SP + '/sub/normal?app=clash')).body);
+expect('clash config exposes proxies and rules',
+    Array.isArray(clashConfig.proxies) && clashConfig.proxies.length > 0 && Array.isArray(clashConfig.rules) && clashConfig.rules.length > 0,
+    String(clashConfig.proxies?.length) + ' proxies / ' + String(clashConfig.rules?.length) + ' rules');
+const rawLinks = decodeLinks((await req('/' + SP + '/sub/raw?app=xray')).body);
+expect('raw Xray links all request TLS', rawLinks.every(link => new URL(link).searchParams.get('security') === 'tls' || link.startsWith('ss://') || link.startsWith('socks')),
+    rawLinks.find(link => new URL(link).searchParams.get('security') !== 'tls')?.slice(0, 120));
+
+// ---------- other handlers ----------
+const doh = await req('/' + SP + '/dns-query?name=example.com&type=A');
+expect('DoH proxy answers', doh.status === 200 && doh.json().Status === 0, doh.status + ' ' + doh.body.slice(0, 80));
+
+const ownLink = BASE + '/' + SP + '/sub/raw?app=xray';
+const qr = await req('/' + SP + '/qrcode?data=' + encodeURIComponent(ownLink), { method: 'POST' });
+const foreignQr = await req('/' + SP + '/qrcode?data=' + encodeURIComponent('https://evil.example.com/x'), { method: 'POST' });
+expect('qrcode refuses a foreign origin', foreignQr.body.includes('fallback ok'), foreignQr.body.slice(0, 60));
+expect('qrcode route renders', qr.status === 200 && qr.body.length > 0, String(qr.status));
+
+const proxyIpAuthed = await req('/' + SP + '/proxy-ip');
+expect('proxy-ip page renders with a session', proxyIpAuthed.status === 200 && proxyIpAuthed.body.includes('PROXY IP PAGE OK'), String(proxyIpAuthed.status));
+
+const wsUnknown = await req('/', { headers: { Upgrade: 'websocket' } });
+expect('websocket upgrade on an unknown path falls back', wsUnknown.status === 200 && wsUnknown.body.includes('fallback ok'), String(wsUnknown.status));
+
+const wsTunnel = await req('/vl', { headers: { Upgrade: 'websocket' } });
+expect('a failing websocket handshake is answered, not thrown', wsTunnel.status === 400 || wsTunnel.status === 200, wsTunnel.status + ' ' + wsTunnel.body.slice(0, 60));
+
+const logout = await req('/' + SP + '/panel/logout');
+expect('logout clears the session', logout.status === 200 && String(logout.location ?? '').length === 0, String(logout.status));
+
+const afterLogout = await req('/' + SP + '/panel/settings');
+expect('session really stops working after logout', afterLogout.status === 401, String(afterLogout.status));
+
+console.log('');
+console.log(passed + ' checks passed, ' + failures.length + ' failed');
+for (const failure of failures) console.log('FAIL ' + failure);
+process.exit(failures.length ? 1 : 0);

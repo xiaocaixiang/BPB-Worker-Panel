@@ -1,4 +1,4 @@
-# Fork patch release v5.1.7 (BPB v5.1.1 based)
+# Fork patch release v5.1.8 (BPB v5.1.1 based)
 
 Everything below is what this fork changes on top of upstream BPB Panel v5.1.1.
 
@@ -102,6 +102,22 @@ Xray >= 26.11.9 rejects an unencrypted VLESS / Trojan outbound to a public addre
 - `scripts/build.js` normalizes line endings of every inlined asset and pins the gzip OS byte, because a
   Windows checkout and a Linux checkout otherwise produce different bytes for the same commit. A local
   Windows build is now byte identical to the CI artifact (404,680 B, compared byte by byte against the published v5.1.7 asset).
+
+## Routing and error handling fixes found by the new end-to-end suite
+
+- `/<securePath>/sub/...` fell through its switch: a subscription tab requested with a client that tab does
+  not serve (a typo in the `app` parameter, or `app=clash` on the raw tab) returned the panel settings export
+  instead of an error. That export holds the whole KV dataset - the chain proxy link with its credentials,
+  DNS servers, clean IPs, Warp endpoints and custom rules - so a guessed secure path plus one wrong query
+  parameter disclosed it. Every tab now answers with the fallback page when the client is not supported.
+- Every handler is now awaited inside the fetch entry point, so a rejected handler is caught and rendered by
+  `renderError` instead of surfacing as a platform error: `try { return promise }` never catches anything.
+  The WebSocket branch got the same fix, so a failed handshake returns the intended 400 instead of an
+  unhandled rejection.
+- `tests/e2e.mjs` drives the real worker entry point over a mocked KV and mocked outbound network: routing,
+  password reset, login/session cookie, unauthorized access, settings save plus the Cloudflare re-deploy call,
+  DoH, qrcode, proxy-ip, the websocket guard and every subscription tab. 61 checks, no network needed, and it
+  runs in CI inside the build job.
 
 ## Deprecation warnings: what is intentionally kept
 

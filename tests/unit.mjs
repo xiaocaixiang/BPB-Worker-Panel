@@ -14,7 +14,8 @@ mkdirSync(OUT_DIR, { recursive: true });
 const bundle = await build({
     entryPoints: [join(__dirname, 'harness-entry.ts')],
     bundle: true, format: 'esm', platform: 'node', target: 'esnext', write: false,
-    logLevel: 'silent', external: ['cloudflare:sockets'],
+    logLevel: 'silent',
+    alias: { 'cloudflare:sockets': join(__dirname, 'cf-sockets-stub.mjs') },
     define: { VERSION: JSON.stringify(pkg.version) },
     tsconfig: join(__dirname, '..', 'tsconfig.json')
 });

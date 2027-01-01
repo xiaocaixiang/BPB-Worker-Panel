@@ -28,7 +28,7 @@ const bundle = await build({
     target: 'esnext',
     write: false,
     logLevel: 'silent',
-    external: ['cloudflare:sockets'],
+    alias: { 'cloudflare:sockets': join(__dirname, 'cf-sockets-stub.mjs') },
     define: { VERSION: JSON.stringify(pkg.version) },
     tsconfig: join(__dirname, '..', 'tsconfig.json')
 });

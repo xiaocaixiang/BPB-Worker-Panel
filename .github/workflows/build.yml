@@ -52,6 +52,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Unit checks
+        run: npm test
+
+      - name: End-to-end checks against the worker entry point
+        run: npm run test:e2e
+
       - name: Type check
         run: npm run check
 

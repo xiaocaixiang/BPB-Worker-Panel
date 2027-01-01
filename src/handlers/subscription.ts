@@ -26,7 +26,7 @@ export async function handleSubscriptions(request: Request, env: Env): Promise<R
                     return getClNormalConfig();
 
                 default:
-                    break;
+                    return fallback(request);
             }
 
         case 'raw':
@@ -36,7 +36,7 @@ export async function handleSubscriptions(request: Request, env: Env): Promise<R
                     return getURLConfigs();
 
                 default:
-                    break;
+                    return fallback(request);
             }
 
         case 'fragment':
@@ -48,7 +48,7 @@ export async function handleSubscriptions(request: Request, env: Env): Promise<R
                     return getSbCustomConfig(true);
 
                 default:
-                    break;
+                    return fallback(request);
             }
 
         case 'warp':
@@ -66,7 +66,7 @@ export async function handleSubscriptions(request: Request, env: Env): Promise<R
                     return getWireguardConfigs(false);
 
                 default:
-                    break;
+                    return fallback(request);
             }
 
         case 'warp-pro':
@@ -84,7 +84,7 @@ export async function handleSubscriptions(request: Request, env: Env): Promise<R
                     return getWireguardConfigs(true);
 
                 default:
-                    break;
+                    return fallback(request);
             }
 
         case 'share-settings':
