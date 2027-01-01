@@ -14,6 +14,7 @@ const __dirname = pathDirname(fileURLToPath(import.meta.url));
 const OUT_DIR = join(__dirname, '..', '.xray-test', 'e2e');
 const SP = 'secret';
 const BASE = 'https://subtest.account.workers.dev';
+const BASE_HOSTNAME = new URL(BASE).hostname;
 const TLS_PORTS = [443, 8443, 2053, 2083, 2087, 2096];
 
 rmSync(OUT_DIR, { recursive: true, force: true });
@@ -95,6 +96,25 @@ globalThis.fetch = async (input, init) => {
                     : (init && init.headers ? init.headers : {})
             ).entries())
         });
+        if (url.pathname.startsWith('/__echo')) {
+            const seen = fallbackRequests[fallbackRequests.length - 1].headers;
+            const sentBody = input && typeof input === 'object' && input.body ? await input.text() : '';
+            const isRedirect = url.pathname.includes('302');
+
+            return new Response(JSON.stringify({
+                url: url.href,
+                method: (input && input.method) || (init && init.method) || 'GET',
+                headers: seen,
+                body: sentBody
+            }), {
+                status: isRedirect ? 302 : url.pathname.includes('403') ? 403 : 200,
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(isRedirect ? { Location: 'https://fallback.example.com/moved' } : {})
+                }
+            });
+        }
+
         return new Response('<html><body>fallback ok</body></html>', {
             status: 200,
             headers: { 'Content-Type': 'text/html; charset=utf-8' }
@@ -205,6 +225,7 @@ if (process.env.E2E_VERBOSE) console.log('>>', (options.method ?? 'GET'), path, 
         status: response.status,
         body,
         location: response.headers.get('Location'),
+        contentType: response.headers.get('Content-Type'),
         json: () => {
             try {
                 return JSON.parse(body);
@@ -522,6 +543,46 @@ expect('the fallback request is rewritten to the fallback domain',
 expect('the panel session cookie is never handed to the fallback domain',
     !!lastFallback && lastFallback.headers.cookie === undefined && lastFallback.headers.authorization === undefined,
     lastFallback ? JSON.stringify(Object.keys(lastFallback.headers)) : 'none');
+
+// ---------- camouflage: the fallback site is served as if the worker was not there ----------
+const parseEcho = (text) => { try { return JSON.parse(text); } catch { return {}; } };
+const echoPath = await req('/__echo/some/path?q=1', {
+    headers: { Referer: BASE + '/' + SP + '/panel', Origin: BASE }
+});
+const echoData = parseEcho(echoPath.body);
+expect('the echo route is answered by the fallback mock',
+    echoPath.contentType === 'application/json',
+    echoPath.status + ' ct=' + echoPath.contentType + ' body=' + echoPath.body.slice(0, 200));
+if (echoData.headers === undefined) echoData.headers = {};
+expect('camouflage: the path and query are forwarded to the fallback site',
+    String(echoData.url).startsWith('https://fallback.example.com/__echo/some/path') && String(echoData.url).includes('q=1'),
+    String(echoData.url) + ' status=' + echoPath.status);
+expect('camouflage: the fallback site never sees the worker host',
+    !JSON.stringify(echoData).includes(BASE_HOSTNAME), JSON.stringify(echoData).slice(0, 220));
+expect('camouflage: no Referer / Origin of the panel is forwarded',
+    echoData.headers.referer === undefined && echoData.headers.origin === undefined,
+    JSON.stringify(echoData.headers));
+expect('camouflage: the fallback response body and content type are passed through',
+    echoPath.status === 200 && echoPath.contentType === 'application/json' && echoData.url !== undefined,
+    echoPath.status + ' ' + String(echoPath.contentType));
+
+// Only the method is checked here: forwarding a streaming request body needs no duplex option in the
+// Workers runtime, while Node undici refuses to build such a Request. The Workers side is exercised
+// in the real runtime instead (wrangler dev probe).
+const echoPost = await req('/__echo/form', { method: 'POST' });
+const echoPostData = parseEcho(echoPost.body);
+expect('camouflage: the request method is proxied through',
+    echoPostData.method === 'POST',
+    JSON.stringify({ method: echoPostData.method, url: echoPostData.url }));
+
+const echoStatus = await req('/__echo/403');
+expect('camouflage: a fallback status code is passed through unchanged',
+    echoStatus.status === 403, String(echoStatus.status));
+
+const echoRedirect = await req('/__echo/302');
+expect('camouflage: a fallback redirect is passed through, not followed or swallowed',
+    echoRedirect.status === 302 && echoRedirect.location === 'https://fallback.example.com/moved',
+    echoRedirect.status + ' ' + String(echoRedirect.location));
 
 const savedFallback = EMBEDED.fallback;
 EMBEDED.fallback = 'broken.example.org';

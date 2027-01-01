@@ -17,6 +17,9 @@ export async function fallback(request: Request): Promise<Response> {
     forwarded.delete('cookie');
     forwarded.delete('authorization');
     forwarded.delete('host');
+    // The panel path must not show up either: a real visitor of the fallback site never carries it.
+    forwarded.delete('referer');
+    forwarded.delete('origin');
 
     try {
         return await fetch(new Request(newURL.toString(), {

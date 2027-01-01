@@ -1,6 +1,16 @@
-# Fork patch release v5.1.10 (BPB v5.1.1 based)
+# Fork patch release v5.1.11 (BPB v5.1.1 based)
 
 Everything below is what this fork changes on top of upstream BPB Panel v5.1.1.
+
+## New in v5.1.11
+
+- The Fallback domain no longer sees the panel URL. The forwarded request kept the browser `Referer` / `Origin`
+  headers, so a request that started on the panel handed the full panel URL - including the secret path - to the
+  fallback site. Both headers are stripped now, together with Cookie / Authorization / Host.
+- The camouflage itself is now covered by tests (`tests/e2e.mjs`, 94 checks): the original path and query are
+  forwarded, the request method is preserved, the fallback status code and its `Location` redirect are passed
+  through untouched, the fallback Content-Type survives, and the fallback site never receives the worker host.
+  Reverting the header strip makes exactly those checks fail.
 
 ## New in v5.1.10
 
