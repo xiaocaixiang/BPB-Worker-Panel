@@ -1,4 +1,4 @@
-import { HttpStatus } from '@common';
+import { HttpStatus, safeError } from '@common';
 import { getGlobals } from '@settings';
 
 export async function fallback(request: Request): Promise<Response> {
@@ -10,12 +10,25 @@ export async function fallback(request: Request): Promise<Response> {
     const newURL = new URL(url);
     newURL.hostname = fallback;
     newURL.protocol = 'https:';
-    const newRequest = new Request(newURL.toString(), {
-        method,
-        headers,
-        body,
-        redirect: 'manual'
-    });
+    // The fallback site is somebody else's domain, so nothing that identifies this panel may travel
+    // with the request. The incoming Cookie header in particular would hand the panel session token
+    // to that third party.
+    const forwarded = new Headers(headers);
+    forwarded.delete('cookie');
+    forwarded.delete('authorization');
+    forwarded.delete('host');
 
-    return fetch(newRequest);
+    try {
+        return await fetch(new Request(newURL.toString(), {
+            method,
+            headers: forwarded,
+            body,
+            redirect: 'manual'
+        }));
+    } catch (error) {
+        // An unreachable Fallback domain has to behave like no fallback at all. Rendering the error
+        // page on every unknown path is both a broken front page and a fingerprint of the panel.
+        console.warn(`Fallback to ${fallback} failed: ${safeError(error)}`);
+        return new Response('Not Found', { status: HttpStatus.NOT_FOUND });
+    }
 }

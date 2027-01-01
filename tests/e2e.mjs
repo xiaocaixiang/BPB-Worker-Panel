@@ -60,6 +60,7 @@ globalThis.ICON_CONTENT = '';
 
 let failDoH = false;
 const outbound = [];
+const fallbackRequests = [];
 const apiPayloads = [];
 globalThis.fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' ? input : input.url);
@@ -79,7 +80,21 @@ globalThis.fetch = async (input, init) => {
         });
     }
 
+    if (url.hostname === 'broken.example.org') {
+        throw new Error('mocked fallback host is unreachable');
+    }
+
     if (url.hostname === 'fallback.example.com') {
+
+        fallbackRequests.push({
+            href: url.href,
+            // fetch(newRequest) is called with a single argument, so the headers live on the Request.
+            headers: Object.fromEntries(new Headers(
+                (input && typeof input === 'object' && input.headers)
+                    ? input.headers
+                    : (init && init.headers ? init.headers : {})
+            ).entries())
+        });
         return new Response('<html><body>fallback ok</body></html>', {
             status: 200,
             headers: { 'Content-Type': 'text/html; charset=utf-8' }
@@ -281,7 +296,7 @@ expect('settings API lists every subscription tab', Boolean(settingsBody.body?.s
 const dataset = settingsBody.body.proxySettings;
 const saved = await req('/' + SP + '/panel/update-settings', {
     method: 'PUT',
-    ...asJson({ ...dataset, prefixes: ['2602:fc59:11:64::', '64:ff9b::'], ports: [443, 8443], protocols: 'vless,trojan' })
+    ...asJson({ ...dataset, prefixes: ['2602:fc59:11:64::', '64:ff9b::'], ports: [443, 8443], protocols: 'vless,trojan', fallback: 'alt.example.org' })
 });
 const savedBody = saved.json();
 if (process.env.E2E_VERBOSE) console.log('SAVE RESPONSE:', saved.status, JSON.stringify(savedBody).slice(0, 900));
@@ -489,6 +504,37 @@ expect('an upgrade restamps the dataset with the running version',
 expect('an upgrade fills in settings introduced after the old release',
     typeof merged.blockAds === 'boolean' && Array.isArray(merged.customBypassRules),
     JSON.stringify({ blockAds: merged.blockAds, customBypassRules: merged.customBypassRules }));
+
+expect('the re-deploy really carries the new Fallback domain into the deployed script',
+    apiPayloads.some(payload => payload.includes('EMBEDED_SETTINGS') && payload.includes('alt.example.org')),
+    'payload lengths: ' + apiPayloads.map(payload => payload.length).join(','));
+
+// ---------- fallback domain forwarding ----------
+const authedFallback = await req('/some/unknown/path');
+expect('an authenticated request still reaches the fallback site',
+    authedFallback.status === 200 && authedFallback.body.includes('fallback ok'),
+    authedFallback.status + ' ' + authedFallback.body.slice(0, 60));
+
+const lastFallback = fallbackRequests[fallbackRequests.length - 1];
+expect('the fallback request is rewritten to the fallback domain',
+    !!lastFallback && lastFallback.href.startsWith('https://fallback.example.com/'),
+    lastFallback ? lastFallback.href : 'none');
+expect('the panel session cookie is never handed to the fallback domain',
+    !!lastFallback && lastFallback.headers.cookie === undefined && lastFallback.headers.authorization === undefined,
+    lastFallback ? JSON.stringify(Object.keys(lastFallback.headers)) : 'none');
+
+const savedFallback = EMBEDED.fallback;
+EMBEDED.fallback = 'broken.example.org';
+const deadFallback = await req('/');
+EMBEDED.fallback = savedFallback;
+expect('an unreachable Fallback domain answers 404 instead of the error page',
+    deadFallback.status === 404 && deadFallback.body === 'Not Found',
+    deadFallback.status + ' len=' + deadFallback.body.length + ' ' + deadFallback.body.slice(0, 60).replace(/\s+/g, ' '));
+
+const restoredFallback = await req('/');
+expect('the working Fallback domain is used again afterwards',
+    restoredFallback.status === 200 && restoredFallback.body.includes('fallback ok'),
+    restoredFallback.status + ' ' + restoredFallback.body.slice(0, 60));
 
 const logout = await req('/' + SP + '/panel/logout');
 expect('logout clears the session', logout.status === 200 && String(logout.location ?? '').length === 0, String(logout.status));

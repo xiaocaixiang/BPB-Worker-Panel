@@ -1,6 +1,20 @@
-# Fork patch release v5.1.9 (BPB v5.1.1 based)
+# Fork patch release v5.1.10 (BPB v5.1.1 based)
 
 Everything below is what this fork changes on top of upstream BPB Panel v5.1.1.
+
+## New in v5.1.10
+
+- The Fallback Domain no longer receives the panel session cookie. `fallback()` forwarded the incoming request
+  headers unchanged, so every request that hit the fallback path handed the panel `jwtToken` cookie (and any
+  Authorization header) to a third party domain. Those headers are now stripped before the rewrite. The fallback
+  site never needs them: a browser only ever sends cookies for the worker origin, not for the fallback origin.
+- An unreachable Fallback domain now behaves exactly like no Fallback domain (404 `Not Found`). Before, the failed
+  fetch escaped to `renderError`, so every unknown path answered **HTTP 200 with the panel error page**, and that
+  page embeds the raw error message (`__ERROR_MESSAGE__`) - a broken front page, an information leak and a clean
+  fingerprint of a BPB worker for anyone probing the host.
+- `tests/e2e.mjs`: the Fallback domain round trip is now asserted end to end - the saved domain really lands in the
+  re-deployed script, an authenticated request still reaches the fallback site, and the forwarded request carries
+  no Cookie / Authorization header (verified by temporarily reverting the fix: the check fails with ["cookie"]).
 
 ## New in v5.1.9
 
