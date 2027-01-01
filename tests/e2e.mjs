@@ -109,6 +109,40 @@ globalThis.fetch = async (input, init) => {
         }), { status: 403, headers: { 'Content-Type': 'application/json' } });
     }
 
+    if (url.hostname === 'github.com' && url.pathname.includes('/releases/latest/download/worker.js')) {
+        return new Response('// fork release stub' + String.fromCharCode(10) + 'export default { fetch: () => new Response("release") };', {
+            status: 200,
+            headers: { 'Content-Type': 'text/plain' }
+        });
+    }
+
+    if (url.hostname === 'raw.githubusercontent.com') {
+        return new Response(JSON.stringify({ version: pkg.version }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+        });
+    }
+
+    if (url.hostname === 'ip-api.com') {
+        return url.pathname.startsWith('/batch')
+            ? new Response(JSON.stringify([]), { status: 200, headers: { 'Content-Type': 'application/json' } })
+            : new Response(JSON.stringify({ status: 'fail', message: 'mocked' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+
+    if (url.hostname === 'api.telegram.org') {
+        return new Response(JSON.stringify({ ok: false, description: 'mocked Telegram failure' }), {
+            status: 401,
+            headers: { 'Content-Type': 'application/json' }
+        });
+    }
+
+    if (url.hostname === 'api.cloudflareclient.com') {
+        return new Response(JSON.stringify({ result: {} }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json' }
+        });
+    }
+
     throw new Error('unexpected outbound call: ' + url.href);
 };
 
@@ -408,6 +442,35 @@ try {
 }
 expect('clash survives a DoH outage', clashSurvives, dohDownClash.status + ' ' + dohDownClash.body.slice(0, 120));
 failDoH = false;
+
+// ---------- every endpoint the panel front-end calls is routed and answered ----------
+const frontEndEndpoints = [
+    ['GET', '/' + SP + '/panel/usage', undefined],
+    ['POST', '/' + SP + '/panel/update-warp', undefined],
+    ['POST', '/' + SP + '/panel/reset-settings', undefined],
+    ['POST', '/' + SP + '/panel/update-panel', undefined],
+    ['POST', '/' + SP + '/panel/delete-panel', undefined],
+    ['POST', '/' + SP + '/panel/my-ip', undefined],
+    ['PUT', '/' + SP + '/telegram/setup', { telegramBotToken: '', telegramUserId: '' }],
+    ['POST', '/' + SP + '/telegram/remove', undefined],
+    ['GET', '/' + SP + '/proxy-ip/get', undefined],
+    ['GET', '/' + SP + '/proxy-ip/test?target=1.2.3.4', undefined],
+    ['GET', '/' + SP + '/dns-query?name=nxdomain.example.com&type=A', undefined]
+];
+
+for (const [method, path, payload] of frontEndEndpoints) {
+    const res = await req(path, { method, ...(payload ? asJson(payload) : {}) });
+    const routed = !res.body.includes('fallback ok') && !res.body.includes('PANEL PAGE OK');
+    const answered = [200, 400, 401, 403, 405, 500].includes(res.status);
+
+    expect(method + ' ' + path + ' is routed and answered',
+        routed && answered,
+        res.status + ' routed=' + routed + ' ' + res.body.slice(0, 90).replace(/\s+/g, ' '));
+}
+
+expect('the panel update really uploads the fork release script',
+    apiPayloads.some(payload => payload.includes('fork release stub') && payload.includes('EMBEDED_SETTINGS')),
+    'payloads: ' + apiPayloads.map(payload => payload.length).join(','));
 
 const logout = await req('/' + SP + '/panel/logout');
 expect('logout clears the session', logout.status === 200 && String(logout.location ?? '').length === 0, String(logout.status));
