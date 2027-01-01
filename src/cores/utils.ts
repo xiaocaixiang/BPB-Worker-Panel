@@ -57,7 +57,12 @@ export function getProtocols() {
 
 export async function getConfigAddresses(domain: string, isFragment: boolean): Promise<string[]> {
     const { enableIPv6, customCdnAddrs, cleanIPs } = getSettings();
-    const { ipv4, ipv6 } = await resolveDNS(domain, !enableIPv6);
+    // A DoH outage must not turn every subscription link into an error page. The domain itself is
+    // always a usable address, so keep generating the configs and let the client resolve it.
+    const { ipv4, ipv6 } = await resolveDNS(domain, !enableIPv6).catch((error: unknown): DnsResult => {
+        console.warn(`No DNS records resolved for ${domain}: ${safeError(error)}`);
+        return { ipv4: [], ipv6: [] };
+    });
     const addrs = [
         domain,
         ...ipv4,

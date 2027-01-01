@@ -58,6 +58,7 @@ globalThis.ERROR_HTML_CONTENT = gz('<html><body>ERROR PAGE OK :: __ERROR_MESSAGE
 globalThis.PROXY_IP_HTML_CONTENT = gz('<html><body>PROXY IP PAGE OK</body></html>');
 globalThis.ICON_CONTENT = '';
 
+let failDoH = false;
 const outbound = [];
 const apiPayloads = [];
 globalThis.fetch = async (input, init) => {
@@ -65,6 +66,7 @@ globalThis.fetch = async (input, init) => {
     outbound.push(url.href);
 
     if (url.hostname === 'cloudflare-dns.com') {
+        if (failDoH) throw new Error('mocked DoH outage');
         const type = url.searchParams.get('type');
         const name = url.searchParams.get('name');
         const Answer = type === 'A'
@@ -357,6 +359,55 @@ expect('websocket upgrade on an unknown path falls back', wsUnknown.status === 2
 
 const wsTunnel = await req('/vl', { headers: { Upgrade: 'websocket' } });
 expect('a failing websocket handshake is answered, not thrown', wsTunnel.status === 400 || wsTunnel.status === 200, wsTunnel.status + ' ' + wsTunnel.body.slice(0, 60));
+
+// ---------- DoH outage resilience ----------
+const mainHost = new URL(BASE).hostname;
+failDoH = true;
+
+const dohDown = await req('/' + SP + '/sub/normal?app=xray');
+let dohDownOk = dohDown.status === 200;
+let dohDownDetail = String(dohDown.status);
+let keepsDomain = false;
+
+try {
+    const configs = JSON.parse(dohDown.body);
+    const addrs = new Set(configs.flatMap(config => (config.outbounds ?? [])
+        .filter(outbound => outbound.settings && outbound.settings.address)
+        .map(outbound => outbound.settings.address)));
+    keepsDomain = addrs.has(mainHost);
+    dohDownOk = dohDownOk && configs.length > 0 && addrs.size > 0;
+    dohDownDetail = configs.length + ' configs / ' + [...addrs].join(', ');
+} catch {
+    dohDownOk = false;
+    dohDownDetail = dohDown.status + ' ' + dohDown.body.slice(0, 120);
+}
+
+expect('a DoH outage still generates configs instead of an error page', dohDownOk, dohDownDetail);
+expect('the domain survives when DoH fails', keepsDomain, dohDownDetail);
+
+const dohDownRaw = await req('/' + SP + '/sub/raw?app=xray');
+const dohDownLinks = decodeLinks(dohDownRaw.body);
+expect('raw links survive a DoH outage', dohDownRaw.status === 200 && dohDownLinks.length > 0,
+    dohDownRaw.status + ' / ' + dohDownLinks.length + ' links');
+
+const dohDownSb = await req('/' + SP + '/sub/normal?app=sing-box');
+let sbSurvives = false;
+try {
+    sbSurvives = dohDownSb.status === 200 && typeof JSON.parse(dohDownSb.body) === 'object';
+} catch {
+    sbSurvives = false;
+}
+expect('sing-box survives a DoH outage', sbSurvives, dohDownSb.status + ' ' + dohDownSb.body.slice(0, 120));
+
+const dohDownClash = await req('/' + SP + '/sub/normal?app=clash');
+let clashSurvives = false;
+try {
+    clashSurvives = dohDownClash.status === 200 && Array.isArray(JSON.parse(dohDownClash.body).proxies);
+} catch {
+    clashSurvives = false;
+}
+expect('clash survives a DoH outage', clashSurvives, dohDownClash.status + ' ' + dohDownClash.body.slice(0, 120));
+failDoH = false;
 
 const logout = await req('/' + SP + '/panel/logout');
 expect('logout clears the session', logout.status === 200 && String(logout.location ?? '').length === 0, String(logout.status));

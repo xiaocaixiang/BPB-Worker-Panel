@@ -8,3 +8,5 @@ export { getClNormalConfig, getClWarpConfig } from '@clash/configs';
 export { getURLConfigs } from '@cores/common';
 export { validateSettings } from '@validators';
 export { extractProxyParams, extractUpstreamParams, normalizeNAT64Prefix, convertIPv4ToNAT64IPv6, toRealityKey } from '@utils';
+export { VlOverWSHandler } from '@protocols/vless';
+export { TrOverWSHandler } from '@protocols/trojan';

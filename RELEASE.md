@@ -1,6 +1,17 @@
-# Fork patch release v5.1.8 (BPB v5.1.1 based)
+# Fork patch release v5.1.9 (BPB v5.1.1 based)
 
 Everything below is what this fork changes on top of upstream BPB Panel v5.1.1.
+
+## New in v5.1.9
+
+- A subscription no longer dies when the DoH lookup fails. `getConfigAddresses` now logs the failure and keeps
+  generating the configs from the domain itself (plus Clean IPs / Custom CDN addresses), instead of answering
+  every `sub/*` route with the error page.
+- Added `tests/tunnel.mjs` (`npm run test:tunnel`), which drives the real VLESS and Trojan WebSocket handlers
+  with a fake socket layer and asserts which address the tunnel finally dials. It proves the Proxy IP retry,
+  the NAT64 `[prefix + embedded IPv4]` retry, the built-in prefix fallback when the deployment has none embedded,
+  that an unresolvable target closes the tunnel instead of dialing garbage, and that a wrong UUID or password
+  never opens a connection. It runs in CI as a blocking step.
 
 ## Xray-core >= 26.11.9 / 26.12.22 compatibility
 

@@ -58,6 +58,9 @@ jobs:
       - name: End-to-end checks against the worker entry point
         run: npm run test:e2e
 
+      - name: Tunnel checks for the Proxy IP / NAT64 retry path
+        run: npm run test:tunnel
+
       - name: Type check
         run: npm run check
 
