@@ -472,6 +472,24 @@ expect('the panel update really uploads the fork release script',
     apiPayloads.some(payload => payload.includes('fork release stub') && payload.includes('EMBEDED_SETTINGS')),
     'payloads: ' + apiPayloads.map(payload => payload.length).join(','));
 
+// ---------- upgrade path: settings written by an older release are kept ----------
+const beforeUpgrade = JSON.parse(store.get('proxySettings') ?? '{}');
+const legacy = { ...beforeUpgrade, panelVersion: '5.1.1' };
+delete legacy.blockAds;
+delete legacy.customBypassRules;
+store.set('proxySettings', JSON.stringify(legacy));
+
+const afterUpgrade = await req('/' + SP + '/sub/normal?app=xray');
+const merged = JSON.parse(store.get('proxySettings') ?? '{}');
+expect('an upgrade keeps the settings that were already saved',
+    afterUpgrade.status === 200 && merged.localDNS === legacy.localDNS && merged.remoteDNS === legacy.remoteDNS,
+    afterUpgrade.status + ' ' + JSON.stringify(merged).slice(0, 120));
+expect('an upgrade restamps the dataset with the running version',
+    merged.panelVersion === pkg.version, String(merged.panelVersion));
+expect('an upgrade fills in settings introduced after the old release',
+    typeof merged.blockAds === 'boolean' && Array.isArray(merged.customBypassRules),
+    JSON.stringify({ blockAds: merged.blockAds, customBypassRules: merged.customBypassRules }));
+
 const logout = await req('/' + SP + '/panel/logout');
 expect('logout clears the session', logout.status === 200 && String(logout.location ?? '').length === 0, String(logout.status));
 
