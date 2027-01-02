@@ -3,6 +3,7 @@
 // Run: node tests/unit.mjs
 import { build } from 'esbuild';
 import { mkdirSync, writeFileSync, rmSync } from 'fs';
+import { gzipSync } from 'zlib';
 import { join, dirname as pathDirname } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import pkg from '../package.json' with { type: 'json' };
@@ -26,7 +27,7 @@ const mod = await import(pathToFileURL(bundlePath).href);
 const {
     init, setSettings, getSettings, validateSettings, extractProxyParams,
     normalizeNAT64Prefix, convertIPv4ToNAT64IPv6, toRealityKey, getURLConfigs, getXrCustomConfigs,
-    getDefaultNAT64Prefixes, getClNormalConfig, getClWarpConfig, getSbCustomConfig
+    getDefaultNAT64Prefixes, getClNormalConfig, getClWarpConfig, getSbCustomConfig, renderError
 } = mod;
 
 globalThis.fetch = async (url) => {
@@ -246,5 +247,15 @@ const clashWarp = JSON.parse(await (await getClWarpConfig(false)).text());
 const peerKeys = clashWarp['proxies'].filter(p => p.type === 'wireguard').map(p => p['public-key']);
 check('clash WireGuard peer keys stay standard Base64',
     peerKeys.length > 0 && peerKeys.every(key => key === standardKey), true);
+
+// ---------- error page rendering ----------
+// An error message may contain "$&", "$'" or "$`". Used as a string, String.replace expands
+// those into the matched text, which silently rewrites the message the owner is shown.
+globalThis.ERROR_HTML_CONTENT = Buffer.from(gzipSync('<b>__ERROR_MESSAGE__</b><img src="__ICON__">')).toString('base64');
+globalThis.ICON_CONTENT = 'ZmFrZS1pY29u';
+const errorBody = await (await renderError(new Error("broken $& $' $` config"))).text();
+check('the error page keeps dollar patterns verbatim', errorBody.includes("broken $& $' $` config"), true);
+check('the error page still substitutes the icon', errorBody.includes('ZmFrZS1pY29u') && !errorBody.includes('__ICON__'), true);
+
 console.log(`\n${checks - failures}/${checks} checks passed`);
 process.exit(failures ? 1 : 0);

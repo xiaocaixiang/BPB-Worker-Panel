@@ -67,7 +67,7 @@ async function renderPanel(request: Request, env: Env): Promise<Response> {
     }
 
     const str = await decompressGzipBase64(PANEL_HTML_CONTENT);
-    const html = str.replaceAll('__ICON__', ICON_CONTENT);
+    const html = str.replaceAll('__ICON__', () => ICON_CONTENT);
 
     return new Response(html, {
         headers: { 'Content-Type': 'text/html; charset=utf-8' }

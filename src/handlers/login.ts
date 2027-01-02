@@ -28,7 +28,7 @@ async function renderLogin(request: Request, env: Env): Promise<Response> {
     }
 
     const str = await decompressGzipBase64(LOGIN_HTML_CONTENT);
-    const html = str.replaceAll('__ICON__', ICON_CONTENT);
+    const html = str.replaceAll('__ICON__', () => ICON_CONTENT);
 
     return new Response(html, {
         headers: {

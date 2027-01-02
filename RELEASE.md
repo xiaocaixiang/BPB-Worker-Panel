@@ -1,6 +1,24 @@
-# Fork patch release v5.2.1 (BPB v5.1.1 based)
+# Fork patch release v5.2.2 (BPB v5.1.1 based)
 
 Everything below is what this fork changes on top of upstream BPB Panel v5.1.1.
+
+## New in v5.2.2
+
+- Same class of bug as v5.2.1, on the runtime side: `renderError` substituted the message with
+  `.replace('__ERROR_MESSAGE__', safeError(error))`. Used as a string, `String.replace` expands `$&`, `$'`
+  and `` $` `` **inside the replacement**, so an error message containing any of them came out mangled - and
+  this panel shows messages built from Cloudflare API responses, URLs and tokens. All four page renderers
+  (`error`, `login`, `panel`, `proxy-ip`) now substitute through functions, and two unit checks pin the
+  behaviour: a message containing "$& $' $`" must reach the page verbatim, and `__ICON__` must still be
+  replaced.
+- The Chinese heading `Xray Fragment（握手分片）` overlapped the section help icon on narrow screens
+  (measured -11px at a 379px viewport; every other heading cleared it by 89px or more). It is now
+  `Xray Fragment 分片`, and the full explanation stays on the section tooltip.
+- Verified in a real browser against the built bundle served by workerd, not only through the API: first
+  run shows the Chinese Set Password modal with no email field and its close button disabled, logging in
+  with the password alone lands on the panel, every accordion / subscription tab / port checkbox / noise
+  block / client row renders Chinese, the QR modal title round-trips the Chinese subscription label
+  (`💦 BPB 普通配置`) and the QR endpoint accepts it, and no accordion label overlaps its help icon.
 
 ## New in v5.2.1
 
