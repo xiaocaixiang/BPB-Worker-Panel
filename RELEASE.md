@@ -1,6 +1,16 @@
-# Fork patch release v5.2.0 (BPB v5.1.1 based)
+# Fork patch release v5.2.1 (BPB v5.1.1 based)
 
 Everything below is what this fork changes on top of upstream BPB Panel v5.1.1.
+
+## New in v5.2.1
+
+- The build no longer corrupts the panel bundle. `scripts/build.js` filled the page templates with
+  `String.replace('/* JS_PLACEHOLDER */', code)`, and a *string* replacement makes `String.replace` expand the
+  `$&` pattern - which the panel script really does contain, in the Trojan password charset
+  `...0123456789!@$&*_-+;:.,`. Every bundle from BPB v5.0.0 through v5.2.0 therefore shipped that charset with
+  the literal text `/* JS_PLACEHOLDER */` spliced into its middle, so the random Trojan password button could
+  hand out a password containing a space, and could never produce `$` or `&`. The two replacements are functions
+  now, and the build throws if a placeholder ever survives bundling, so this cannot come back quietly.
 
 ## New in v5.2.0
 

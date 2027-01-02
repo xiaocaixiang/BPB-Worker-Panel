@@ -48,9 +48,13 @@ async function processHtmlPages() {
             const script = LF(readFileSync(base('script.js'), 'utf8'));
             const { code } = await jsMinify(script);
 
+            // The replacements have to be functions. As strings, String.replace expands the
+            // "$&" pattern, and the panel script really does contain one: the Trojan password
+            // charset "...!@$&*_-+;:,.". Every bundle from BPB v5.0.0 up to v5.2.0 therefore shipped a
+            // corrupted charset whose "random" passwords could contain a space.
             html = html
-                .replace('/* CSS_PLACEHOLDER */', css)
-                .replace('/* JS_PLACEHOLDER */', code);
+                .replace('/* CSS_PLACEHOLDER */', () => css)
+                .replace('/* JS_PLACEHOLDER */', () => code);
         }
 
         const minifiedHtml = htmlMinify(html, {
@@ -58,6 +62,14 @@ async function processHtmlPages() {
             removeAttributeQuotes: true,
             minifyCSS: true
         });
+
+        // A surviving placeholder means a "$" pattern inside the CSS or the script was expanded
+        // into the placeholder itself, which corrupts the bundle instead of filling it in.
+        for (const token of ['CSS_PLACEHOLDER', 'JS_PLACEHOLDER']) {
+            if (minifiedHtml.includes(token)) {
+                throw new Error(`${dir}/index.html still contains ${token} after bundling`);
+            }
+        }
 
         const compressed = gzipStable(minifiedHtml);
         result[dir] = compressed.toString('base64');
