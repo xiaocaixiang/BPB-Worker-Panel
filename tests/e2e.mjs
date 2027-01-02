@@ -597,6 +597,33 @@ expect('the working Fallback domain is used again afterwards',
     restoredFallback.status === 200 && restoredFallback.body.includes('fallback ok'),
     restoredFallback.status + ' ' + restoredFallback.body.slice(0, 60));
 
+// ---------- Pages deployment path (env.CF_PAGES = 1) ----------
+env.CF_PAGES = '1';
+const pagesDataset = (await req('/' + SP + '/panel/settings')).json().body.proxySettings;
+const pagesOutboundBefore = outbound.length;
+const pagesSave = await req('/' + SP + '/panel/update-settings', {
+    method: 'PUT',
+    ...asJson({ ...pagesDataset, prefixes: ['[2a02:898:146:64::]'], fallback: 'pages-camo.example.org' })
+});
+const pagesCalls = outbound.slice(pagesOutboundBefore);
+expect('a Pages deployment saves settings through the Pages API, not the Workers API',
+    pagesSave.status === 200
+    && pagesCalls.some(href => href.includes('/pages/projects/subtest/deployments'))
+    && !pagesCalls.some(href => href.includes('/workers/scripts/')),
+    pagesSave.status + ' ' + JSON.stringify(pagesCalls).slice(0, 200));
+expect('the Pages upload is a production branch upload carrying the new NAT64 prefix',
+    apiPayloads.some(payload => payload.includes('branch=main')
+        && payload.includes('EMBEDED_SETTINGS')
+        && payload.includes('[2a02:898:146:64::]')
+        && payload.includes('pages-camo.example.org')),
+    'payload lengths: ' + apiPayloads.map(payload => payload.length).join(','));
+
+const pagesUpdate = await req('/' + SP + '/panel/update-panel', { method: 'POST' });
+expect('the panel self update also redeploys the Pages project',
+    pagesUpdate.body.includes('fallback ok') === false && pagesUpdate.status !== 404,
+    pagesUpdate.status + ' ' + pagesUpdate.body.slice(0, 120));
+delete env.CF_PAGES;
+
 const logout = await req('/' + SP + '/panel/logout');
 expect('logout clears the session', logout.status === 200 && String(logout.location ?? '').length === 0, String(logout.status));
 

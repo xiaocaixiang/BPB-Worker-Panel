@@ -1,7 +1,10 @@
 import { safeError } from '@common';
 import { getGlobals } from '@settings';
 
-const PAGES_POLL_ATTEMPTS = 12;
+// The budget has to stay small: a Pages hosted panel runs this wait inside its own request, and the
+// deployment is already created by the POST above. Overrunning the request only hides the outcome from
+// the UI while the deployment keeps building anyway.
+const PAGES_POLL_ATTEMPTS = 4;
 const PAGES_POLL_INTERVAL_MS = 5000;
 
 async function getPagesProductionBranch(projectName: string): Promise<string> {
@@ -77,6 +80,8 @@ async function waitForPagesDeployment(projectName: string, deploymentId: string)
             if (error instanceof Error && error.message.startsWith('Pages deployment')) throw error;
         }
     }
+
+    console.warn(`Pages deployment ${deploymentId} is still building after ${PAGES_POLL_ATTEMPTS * PAGES_POLL_INTERVAL_MS / 1000}s.`);
 }
 
 export async function getPagesDomains(): Promise<string[]> {

@@ -1,6 +1,17 @@
-# Fork patch release v5.1.11 (BPB v5.1.1 based)
+# Fork patch release v5.1.12 (BPB v5.1.1 based)
 
 Everything below is what this fork changes on top of upstream BPB Panel v5.1.1.
+
+## New in v5.1.12
+
+- Pages deployments: the post-upload poll budget is cut from 60s to 20s. A panel hosted on Pages runs that wait
+  inside its own request, and the deployment already exists once the upload POST returns, so a long poll can only
+  make the panel request itself time out and look like the save failed. It now gives up early and logs that the
+  deployment is still building.
+- `tests/e2e.mjs` (97 checks) covers the Pages path: with `CF_PAGES=1` the settings save and the panel self update
+  must go to `/pages/projects/<name>/deployments` and never to `/workers/scripts/<name>`, and the uploaded form
+  must be a production branch upload (`branch=main`) that really carries the new NAT64 prefix and Fallback domain.
+  Without `CF_PAGES` exactly those checks fail, so they test the routing rather than the mock.
 
 ## New in v5.1.11
 
