@@ -1,6 +1,30 @@
-# Fork patch release v5.1.12 (BPB v5.1.1 based)
+# Fork patch release v5.2.0 (BPB v5.1.1 based)
 
 Everything below is what this fork changes on top of upstream BPB Panel v5.1.1.
+
+## New in v5.2.0
+
+- The panel no longer asks for the Cloudflare account email. The first run "Set Password" form and the login
+  form both take the panel password only, so a forgotten or mistyped address can never lock the owner out, and a
+  stale email left by a cached page is simply ignored. `resetPassword` also validates the password on the server
+  with the same rule the form uses (at least 8 characters, one capital letter, one digit); before, the API stored
+  whatever it was sent, including an empty string.
+  **Trade-off, stated on purpose:** that email was the only secret that stopped a stranger who learned the panel
+  path from claiming the panel first. The panel path is still the secret, so set the password immediately after
+  deploying and never share the path.
+- The whole user facing front end is Chinese now, and the wording is more explicit: the login page, the error
+  page, the Proxy IP page, every panel label, every confirmation and toast, the subscription tab labels
+  (`普通配置` / `分片配置` / `Raw 原始配置` / `Warp` / `Warp Pro`) and the Telegram bot replies. Fields where a
+  wrong value is costly explain themselves - Proxy IP versus NAT64, Fragment, TLS versus non-TLS ports, sanctions
+  rules, the geo categories Xray dropped, noise, import / export and the panel path - as a tooltip, or as a
+  visible note where a tooltip would be missed.
+- Nothing about the wiring changed: Material Symbols ligature names, protocol names, TLS fingerprint values, the
+  `id` / `name` / `for` / `onclick` attributes, `__VERSION__` / `__ICON__` and the CSS / JS placeholders are all
+  untouched, so no generated config and no route moved.
+- `tests/e2e.mjs` (105 checks): the first password can be set with no username at all, a weak or empty first
+  password is rejected, the password cannot be changed without a session, an account email left in the login body
+  is ignored, the password alone issues a session, and the shipped page sources are asserted to be Chinese and
+  free of the email field.
 
 ## New in v5.1.12
 

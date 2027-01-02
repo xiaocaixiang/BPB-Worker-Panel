@@ -1,5 +1,16 @@
 const defaultHttpsPorts = [443, 8443, 2053, 2083, 2087, 2096];
 const defaultHttpPorts = [80, 8080, 8880, 2052, 2082, 2086, 2095];
+
+// The form and the reset-password API have to agree on the password rule, so the check
+// lives here as well; auth.ts enforces the very same regex.
+const PANEL_PASSWORD_POLICY = /^(?=.*[A-Z])(?=.*\d).{8,}$/;
+
+// The API answers in English. The two cases the form cannot check up front get a Chinese
+// explanation; anything else is shown as the API returned it.
+const PANEL_PASSWORD_ERRORS = {
+    'Please enter a new Password.': '新密码不能和当前密码相同。',
+    'Unauthorized.': '登录状态已失效，请重新登录后再修改密码。'
+};
 const proxyForm = document.getElementById('configForm');
 const [
     selectElements,
@@ -325,7 +336,7 @@ function showQRCode(subUrl) {
 
 function copyToClipboard(url) {
     navigator.clipboard.writeText(url)
-        .then(() => notify('info', 'Copied to clipboard', [url]))
+        .then(() => notify('info', '已复制到剪贴板', [url]))
         .catch(error => console.error('Failed to copy:', error));
 }
 
@@ -341,7 +352,7 @@ async function dlUrl(subUrl) {
 
 async function exportFileSettings(event) {
     if (hasFormDataChanged()) {
-        notify('error', 'Export settings', ['Please apply unsaved changes first.']);
+        notify('error', '导出配置', ['请先应用（保存）当前的修改，再导出。']);
         return;
     }
 
@@ -371,19 +382,19 @@ async function importFileSettings(event) {
         renderPanel(settings);
         handleProxyFormChanges(true);
 
-        notify('success', 'Import settings', [
-            'Settings imported successfully!',
-            'Please first REVIEW new settings and then apply, specially ROUTING settings.'
+        notify('success', '导入配置', [
+            '配置导入成功！',
+            '请先核对导入的每一项设置，确认无误后再点「应用」，尤其是分流规则。'
         ]);
     } catch (error) {
         console.error('Import settings error:', error);
-        notify('error', 'Import settings', ['Failed to get settings from file.']);
+        notify('error', '导入配置', ['读取文件里的配置失败，请确认文件是本项目导出的 .dat 文件。']);
     }
 }
 
 async function importRemoteSettings(event) {
     if (hasFormDataChanged()) {
-        notify('error', 'Import settings', ['Please apply unsaved changes first.']);
+        notify('error', '导入配置', ['请先应用（保存）当前的修改，再导入。']);
         return;
     }
 
@@ -398,13 +409,13 @@ async function importRemoteSettings(event) {
         renderPanel(settings);
         handleProxyFormChanges(true);
 
-        notify('success', 'Import settings', [
-            'Settings imported successfully!',
-            'Please first REVIEW new settings and then apply, specially ROUTING settings.'
+        notify('success', '导入配置', [
+            '配置导入成功！',
+            '请先核对导入的每一项设置，确认无误后再点「应用」，尤其是分流规则。'
         ]);
     } catch (error) {
         console.error('Import settings error:', error);
-        notify('error', 'Import settings', ['Failed to get settings from remote.']);
+        notify('error', '导入配置', ['从远程地址获取配置失败，请检查地址是否可访问、返回的是否是 base64 编码的 JSON。']);
     } finally {
         stopWaiting(icons);
     }
@@ -429,7 +440,7 @@ async function fetchSettings(remoteUrl) {
 }
 
 async function renewWarpAccounts(btn) {
-    const confirm = await notify('confirm', 'Renew Warp Accounts', ['Are you sure?'])
+    const confirm = await notify('confirm', '续签 Warp 账户', ['确定继续吗？'])
     if (!confirm) return;
     const icons = startWaiting(btn, '', '');
 
@@ -438,14 +449,14 @@ async function renewWarpAccounts(btn) {
         const { success, status, message } = await response.json();
 
         if (!success) {
-            notify('error', 'Renew Warp Accounts', ['An error occured, Please try again later.']);
+            notify('error', '续签 Warp 账户', ['续签失败，请稍后再试。']);
             throw new Error(`status ${status} - ${message}`);
         }
 
-        notify('success', 'Renew Warp Accounts', ['Warp accounts updated successfully!']);
+        notify('success', '续签 Warp 账户', ['Warp 账户已续签成功。']);
     } catch (error) {
         console.error('Updating Warp configs error:', error)
-        notify('error', 'Renew Warp Accounts', ['Failed to renew Warp accounts.']);
+        notify('error', '续签 Warp 账户', ['续签 Warp 账户失败。']);
     } finally {
         stopWaiting(icons);
     }
@@ -453,9 +464,10 @@ async function renewWarpAccounts(btn) {
 
 async function handleRiskyRules(event) {
     if (event.target.checked) {
-        const proceed = await notify('confirm', 'Geo asset files', [
-            "v2ray users should set Geo Assets to Chocolate4U and download assets, otherwise configs won't connect.",
-            'Proceed anyway?'
+        const proceed = await notify('confirm', 'Geo 数据文件', [
+            '这三条规则依赖 geosite.dat 里的 malware / phishing / cryptominers 分类，Xray 官方 geo 数据已不再提供这些分类。',
+            'v2rayN、MahsaNG 等客户端一般自带包含这些分类的 geo 文件，所以能否生效取决于你的客户端；如果客户端加载配置时报错，请取消勾选。',
+            '确定继续吗？'
         ]);
 
         if (!proceed) {
@@ -495,13 +507,13 @@ function handleFragmentMode() {
 async function resetSettings(btn) {
     const confirm = await notify(
         'confirm',
-        'Reset panel settings',
+        '恢复默认设置',
         [
-            'This will reset all settings except:',
+            '这会把所有设置恢复为默认值，以下几项会保留：',
             '+ VLESS UUID',
-            '+ Trojan password',
-            '+ Panel - Subscriptions path\n',
-            'Are you sure?'
+            '+ Trojan 密码',
+            '+ 面板与订阅路径\n',
+            '确定继续吗？'
         ]
     );
 
@@ -522,8 +534,8 @@ async function resetSettings(btn) {
 
         notify(
             'success',
-            'Reset panel settings',
-            ['Please update your subscriptions.']
+            '恢复默认设置',
+            ['已恢复默认设置，请更新你的订阅地址。']
         );
 
         renderPanel(body);
@@ -555,8 +567,8 @@ function updateSettings(event, data) {
             if (status === 401) {
                 notify(
                     'error',
-                    'Apply settings',
-                    ['Session expired! Please login and try again.']
+                    '应用设置',
+                    ['登录状态已失效，请重新登录后再试。']
                 );
                 window.location.href = './login';
             }
@@ -568,12 +580,12 @@ function updateSettings(event, data) {
                 throw new Error(`status ${status} - ${message}`);
             }
 
-            const messages = ['Please update your subscriptions.'];
+            const messages = ['请更新你的订阅地址。'];
             if (message) messages.unshift(message);
 
             notify(
                 message ? 'info' : 'success',
-                'Apply settings',
+                '应用设置',
                 messages
             );
 
@@ -604,8 +616,8 @@ function setupTelegramBot() {
             if (status === 401) {
                 notify(
                     'error',
-                    'Setup Telegram bot',
-                    ['Session expired! Please login and try again.']
+                    '配置 Telegram 机器人',
+                    ['登录状态已失效，请重新登录后再试。']
                 );
                 window.location.href = './login';
             }
@@ -617,8 +629,8 @@ function setupTelegramBot() {
             handleTgFormChanges(body);
             notify(
                 'success',
-                'Setup Telegram bot',
-                ['Telegram bot is ready to use.']
+                '配置 Telegram 机器人',
+                ['Telegram 机器人已配置完成，可以在 Telegram 里给它发消息试试。']
             );
         })
         .catch(error => console.error('Setup Telegram bot error:', error))
@@ -637,8 +649,8 @@ function removeTelegramBot(btn) {
             if (status === 401) {
                 notify(
                     'error',
-                    'Remove Telegram bot',
-                    ['Session expired! Please login and try again.']
+                    '移除 Telegram 机器人',
+                    ['登录状态已失效，请重新登录后再试。']
                 );
                 window.location.href = './login';
             }
@@ -650,8 +662,8 @@ function removeTelegramBot(btn) {
             handleTgFormChanges(body);
             notify(
                 'success',
-                'Remove Telegram bot',
-                ['Telegram bot removed successfully!']
+                '移除 Telegram 机器人',
+                ['Telegram 机器人已移除。']
             );
         })
         .catch(error => console.error('Remove Telegram bot error:', error))
@@ -735,11 +747,9 @@ function openResetPass(event) {
     const showHides = modal.querySelectorAll('.show-hide');
     const title = modal.querySelector('.modal-title');
     const form = modal.querySelector('.config-form');
-    const username = document.getElementById('usernameContainer');
+    // No Cloudflare account email any more: the first password is simply claimed here.
     if (!event) {
-        title.textContent = 'Set Password';
-        username.style.display = 'flex';
-        username.setAttribute('required', 'true');
+        title.textContent = '设置密码';
     }
 
     close.onclick = () => modal.hidden = true;
@@ -758,19 +768,18 @@ function openResetPass(event) {
 
 function resetPassword(event) {
     event.preventDefault();
-    const username = document.getElementById('username').value.trim().toLowerCase();
     const passwordError = document.getElementById('passwordError');
     const password = document.getElementById('newPassword').value.trim();
     const confirmPassword = document.getElementById('confirmPassword').value.trim();
+    passwordError.textContent = '';
 
     if (password !== confirmPassword) {
-        passwordError.textContent = 'Passwords do not match';
+        passwordError.textContent = '两次输入的密码不一致。';
         return false;
     }
 
-    const valid = /^(?=.*[A-Z])(?=.*\d).{8,}$/.test(password);
-    if (!valid) {
-        passwordError.textContent = 'Must contain at least one capital letter, one number, and be at least 8 characters long.';
+    if (!PANEL_PASSWORD_POLICY.test(password)) {
+        passwordError.textContent = '密码至少 8 位，并且必须同时包含大写字母和数字。';
         return false;
     }
 
@@ -779,18 +788,17 @@ function resetPassword(event) {
         headers: { 'Content-Type': 'text/plain' },
         credentials: 'same-origin',
         body: JSON.stringify({
-            username,
             password
         })
     })
         .then(response => response.json())
         .then(({ success, status, message }) => {
             if (!success) {
-                passwordError.textContent = message;
+                passwordError.textContent = PANEL_PASSWORD_ERRORS[message] ?? message;
                 throw new Error(`status ${status} - ${message}`);
             }
 
-            notify('success', 'Reset password', ['Password changed successfully!']);
+            notify('success', '密码已更新', ['密码修改成功，请用这个新密码登录。']);
             window.location.href = './login';
         })
         .catch(error => console.error('Reset password error:', error));
@@ -872,10 +880,10 @@ function randPath() {
 }
 
 async function updatePanel(btn) {
-    const confirm = await notify('confirm', 'Update BPB Panel', [
-        `BPB Panel verseion ${globalThis.latestVersion} is now available!`,
-        `Please read <a href='https://github.com/xiaocaixiang/BPB-Worker-Panel/releases/latest' target='_blank' rel='noopener noreferrer'>Release notes</a> carefully before updating.`,
-        'Are you sure?'
+    const confirm = await notify('confirm', '更新 BPB 面板', [
+        `发现新版本：BPB Panel ${globalThis.latestVersion}`,
+        `更新前请先阅读 <a href='https://github.com/xiaocaixiang/BPB-Worker-Panel/releases/latest' target='_blank' rel='noopener noreferrer'>版本说明</a>，确认没有影响你当前配置的变更。`,
+        '确定继续吗？'
     ]);
 
     if (!confirm) return;
@@ -885,22 +893,22 @@ async function updatePanel(btn) {
         .then(res => res.json())
         .then(({ success, status, message }) => {
             if (!success) throw new Error(`status ${status} - ${message}`);
-            notify('success', 'Update panel', ['Your panel upgraded successfully!']);
+            notify('success', '更新面板', ['面板已更新成功，正在重新加载页面…']);
             setTimeout(() => {
                 location.reload();
             }, 3000);
         })
         .catch(error => {
-            notify('error', 'Update panel', ['Failed to update your BPB Panel, please try again.']);
+            notify('error', '更新面板', ['更新失败，请稍后重试；若持续失败请检查面板里的 Cloudflare 凭据是否仍然有效。']);
             console.error('Update panel error:', error)
         })
         .finally(() => stopWaiting(icons));
 }
 
 async function deletePanel(btn) {
-    const confirm = await notify('confirm', 'Delete BPB Panel', [
-        'This will permanently delete your panel from your Cloudflare account',
-        'Are you sure?'
+    const confirm = await notify('confirm', '删除 BPB 面板', [
+        '这会从你的 Cloudflare 账户里永久删除这个面板（Worker 或 Pages 项目），无法恢复。',
+        '确定继续吗？'
     ]);
 
     if (!confirm) return;
@@ -910,10 +918,10 @@ async function deletePanel(btn) {
         .then(res => res.json())
         .then(({ success, status, message }) => {
             if (!success) throw new Error(`status ${status} - ${message}`);
-            notify('success', 'Delete panel', ['Your panel deleted successfully!']);
+            notify('success', '删除面板', ['面板已从你的 Cloudflare 账户中删除。']);
         })
         .catch(error => {
-            notify('error', 'Delete panel', ['Failed to delete your BPB Panel, please try again.']);
+            notify('error', '删除面板', ['删除失败，请稍后重试。']);
             console.error('Delete panel error:', error)
         })
         .finally(() => stopWaiting(icons));
@@ -1008,7 +1016,7 @@ function createFormControl(labelText, action) {
 }
 
 async function deleteNoise(event) {
-    const confirm = await notify('confirm', 'Delete UDP noise', ['Are you sure?']);
+    const confirm = await notify('confirm', '删除噪声配置', ['确定继续吗？']);
     if (!confirm) return;
 
     event.target.closest('.inner-container').remove();
@@ -1027,7 +1035,7 @@ function addNoise(isManual, noiseIndex, udpNoise) {
         count: 5
     };
 
-    const heading = elm('h4', { textContent: `Noise ${index + 1}` });
+    const heading = elm('h4', { textContent: `噪声 ${index + 1}` });
     const headerDiv = elm('div', { className: 'header-container' }, heading);
 
     if (index !== 0) {
@@ -1041,21 +1049,21 @@ function addNoise(isManual, noiseIndex, udpNoise) {
 
     const modeOptions = [
         ['base64', 'Base64'],
-        ['rand', 'Random'],
-        ['str', 'String'],
-        ['hex', 'Hex'],
-        ['array', 'Array']
+        ['rand', '随机字符'],
+        ['str', '字符串'],
+        ['hex', '十六进制'],
+        ['array', '数组']
     ].map(([value, label]) => elm('option', { value, textContent: label, selected: noise.type === value }));
 
     const modeSelect = elm('select', { name: 'udpXrayNoiseMode' }, modeOptions);
-    const modeControl = createFormControl('Mode');
+    const modeControl = createFormControl('模式');
 
     const selectWrapper = modeControl.querySelector('div');
     selectWrapper.className = 'select-wrapper';
     selectWrapper.append(modeSelect, createIcon('keyboard_arrow_down'))
 
     const packetInput = elm('input', { type: 'text', name: 'udpXrayNoisePacket', value: noise.packet });
-    const packetControl = createFormControl('Packet', true);
+    const packetControl = createFormControl('噪声包内容', true);
     packetControl.querySelector('div').appendChild(packetInput);
     const generateBtn = packetControl.querySelector('.material-symbols-rounded');
 
@@ -1064,14 +1072,14 @@ function addNoise(isManual, noiseIndex, udpNoise) {
     const countInput = elm('input', {
         type: 'number', name: 'udpXrayNoiseCount', value: String(noise.count), min: '1', required: true
     });
-    const countControl = createFormControl('Count');
+    const countControl = createFormControl('噪声包数量');
     countControl.querySelector('div').appendChild(countInput);
 
     const [delayMin, delayMax] = noise.delay.split('-');
     const delayMinInput = elm('input', { type: 'number', name: 'udpXrayNoiseDelayMin', value: delayMin, min: '1', required: true });
     const delayMaxInput = elm('input', { type: 'number', name: 'udpXrayNoiseDelayMax', value: delayMax, min: '1', required: true });
     const minMaxDiv = elm('div', { className: 'min-max' }, [delayMinInput, elm('span', { textContent: ' - ' }), delayMaxInput]);
-    const delayControl = createFormControl('Delay');
+    const delayControl = createFormControl('噪声包间隔');
     delayControl.querySelector('div').appendChild(minMaxDiv);
 
     const section = elm('div', { className: 'section' }, [modeControl, packetControl, countControl, delayControl]);
@@ -1137,7 +1145,7 @@ function renderSubscriptions(subscriptions) {
             className: 'help-icon',
             href: `https://bia-pain-bache.github.io/BPB-Worker-Panel/usage/${type}/`,
             target: '_blank',
-            title: 'Help'
+            title: '帮助文档'
         }, createIcon('info'));
 
         const header = elm('h3', { textContent: label });
@@ -1156,13 +1164,13 @@ function renderSubscriptions(subscriptions) {
 
             const wgCore = ['wireguard', 'amnezia'].includes(core);
             if (!wgCore) {
-                const qrBtn = elm('button', { title: 'Display QR code', onclick: () => showQRCode(url) }, createIcon('qr_code'));
-                const copyBtn = elm('button', { title: 'Copy subscription URL', onclick: () => copyToClipboard(url) }, createIcon('content_copy'));
+                const qrBtn = elm('button', { title: '显示二维码', onclick: () => showQRCode(url) }, createIcon('qr_code'));
+                const copyBtn = elm('button', { title: '复制订阅地址', onclick: () => copyToClipboard(url) }, createIcon('content_copy'));
                 ctaSection.append(qrBtn, copyBtn);
             }
 
             if (type !== 'raw') {
-                const dlBtn = elm('button', { title: 'Download config', onclick: () => dlUrl(url) }, createIcon('download'));
+                const dlBtn = elm('button', { title: '下载配置', onclick: () => dlUrl(url) }, createIcon('download'));
                 ctaSection.appendChild(dlBtn);
             }
 

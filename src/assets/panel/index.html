@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BPB Panel v__VERSION__</title>
+    <title>BPB Panel v__VERSION__ · 管理面板</title>
     <link id="favicon" rel="icon" type="image/x-icon" href="data:image/x-icon;base64,__ICON__">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -38,26 +38,26 @@
                 </svg>
             </span>
         </a>
-        <button type="button" id="logout" class="panel-settings" title="Log out" onclick="logout(event)">
+        <button type="button" id="logout" class="panel-settings" title="退出登录" onclick="logout(event)">
             <span class="material-symbols-rounded">logout</span>
         </button>
     </div>
 
     <div class="container form-container">
 
-        <h2><span class="material-symbols-rounded">dashboard</span>Admin</h2>
+        <h2><span class="material-symbols-rounded">dashboard</span>管理面板</h2>
 
         <div class="container section">
             <h3>
                 <span class="material-symbols-rounded">clock_loader_40</span>
-                Last 24h Requests
+                近 24 小时请求量
             </h3>
             <div class="dashboard-info">
                 <span><span class="material-symbols-rounded">data_usage</span>BPB</span>
                 <span><b id="panel-usage"></b><span class="separator"> | </span><span id="panel-pct"></span>%</span>
             </div>
             <div class="dashboard-info">
-                <span><span class="material-symbols-rounded">data_usage</span>Total</span>
+                <span><span class="material-symbols-rounded">data_usage</span>总计</span>
                 <span><b id="total-usage"></b><span class="separator"> | </span><span id="total-pct"></span>%</span>
             </div>
         </div>
@@ -65,34 +65,34 @@
         <div class="accordion-item">
             <details>
                 <summary>
-                    <h3>Settings</h3>
+                    <h3>面板设置</h3>
                 </summary>
                 <div class="section">
                     <div class="dashboard-action">
-                        <span>Update Panel</span>
+                        <span>更新面板</span>
                         <button id="updatePanel" class="button" onclick="updatePanel(this)" disabled>
                             <span class="material-symbols-rounded">upgrade</span>
-                            Update
+                            更新
                         </button>
                     </div>
                     <div class="dashboard-action">
-                        <span>Reset Password</span>
+                        <span>修改密码</span>
                         <button id="openResetPass" class="button" onclick="openResetPass(event)">
                             <span class="material-symbols-rounded">key_vertical</span>
-                            Reset
+                            修改
                         </button>
                     </div>
                     <div class="dashboard-action">
-                        <span>Delete Panel</span>
+                        <span>删除面板</span>
                         <button id="deletePanel" class="button delete" onclick="deletePanel(this)">
                             <span class="material-symbols-rounded">delete</span>
-                            Delete
+                            删除
                         </button>
                     </div>
                 </div>
             </details>
             <a class="help-icon" href="https://bia-pain-bache.github.io/BPB-Worker-Panel/configuration/admin-settings/"
-                target="_blank" title="Help">
+                target="_blank" title="帮助文档">
                 <span class="material-symbols-rounded">info</span>
             </a>
         </div>
@@ -101,17 +101,17 @@
             <div class="accordion-item">
                 <details>
                     <summary>
-                        <h3>Telegram Bot</h3>
+                        <h3>Telegram 机器人</h3>
                     </summary>
                     <div class="section">
                         <div class="form-control">
-                            <label for="telegramBotToken">Telegram Bot Token</label>
+                            <label for="telegramBotToken" title="在 Telegram 里找 @BotFather 发送 /newbot 创建机器人后得到的令牌。">Telegram Bot Token</label>
                             <div>
                                 <input type="text" id="telegramBotToken" name="telegramBotToken">
                             </div>
                         </div>
                         <div class="form-control">
-                            <label for="telegramUserId">Telegram User ID</label>
+                            <label for="telegramUserId" title="你自己的 Telegram 数字 ID，找 @userinfobot 发一条消息即可查到。填了它机器人才会私聊你。">Telegram 用户 ID</label>
                             <div>
                                 <input type="text" id="telegramUserId" name="telegramUserId">
                             </div>
@@ -119,19 +119,19 @@
                         <div id="apply" class="form-control apply">
                             <button type="submit" id="setup-telegram" class="button" form="telegramForm" disabled>
                                 <span class="material-symbols-rounded">smart_toy</span>
-                                Setup
+                                配置
                             </button>
                             <button type="button" id="remove-telegram" class="button delete"
                                 onclick="removeTelegramBot(this)" disabled>
                                 <span class="material-symbols-rounded">delete</span>
-                                Remove
+                                移除
                             </button>
                         </div>
                     </div>
                 </details>
                 <a class="help-icon"
                     href="https://bia-pain-bache.github.io/BPB-Worker-Panel/configuration/telegram-bot/" target="_blank"
-                    title="Help">
+                    title="帮助文档">
                     <span class="material-symbols-rounded">info</span>
                 </a>
             </div>
@@ -140,33 +140,33 @@
     </div>
 
     <div class="form-container container">
-        <h2><span class="material-symbols-rounded">settings</span>Proxy Settings</h2>
+        <h2><span class="material-symbols-rounded">settings</span>代理设置</h2>
         <form id="configForm" class="configForm" onsubmit="updateSettings(event)">
 
             <div class="accordion-item">
                 <details>
                     <summary>
-                        <h3>Common</h3>
+                        <h3>通用设置</h3>
                     </summary>
                     <div class="section">
                         <div class="form-control">
-                            <label for="localDNS">Local DNS</label>
+                            <label for="localDNS" title="面板自身和 Worker 内部请求使用的 DNS，一般保持默认即可。">Local DNS（本地解析）</label>
                             <div>
                                 <input type="text" id="localDNS" name="localDNS" required>
                             </div>
                         </div>
                         <div class="form-control">
-                            <label for="antiSanctionDNS">Anti Sanction DNS</label>
+                            <label for="antiSanctionDNS" title="用来解析被 Cloudflare 屏蔽的站点（如 OpenAI）的 DNS，走这条解析的流量可绕过制裁。">Anti Sanction DNS（防制裁解析）</label>
                             <div>
                                 <input type="text" id="antiSanctionDNS" name="antiSanctionDNS" required>
                             </div>
                         </div>
                         <div class="form-control">
-                            <label for="fakeDNS">Fake DNS</label>
+                            <label for="fakeDNS" title="开启后由代理侧直接返回伪 IP，域名解析在客户端本地完成，握手更快；个别客户端要求关闭。">Fake DNS（伪 IP）</label>
                             <div class="select-wrapper">
                                 <select id="fakeDNS" name="fakeDNS">
-                                    <option value="true">Enabled</option>
-                                    <option value="false">Disabled</option>
+                                    <option value="true">启用</option>
+                                    <option value="false">禁用</option>
                                 </select>
                                 <span class="material-symbols-rounded">
                                     keyboard_arrow_down
@@ -174,11 +174,11 @@
                             </div>
                         </div>
                         <div class="form-control">
-                            <label for="enableIPv6">IPv6</label>
+                            <label for="enableIPv6" title="允许客户端通过 IPv6 访问目标网站。">IPv6</label>
                             <div class="select-wrapper">
                                 <select id="enableIPv6" name="enableIPv6">
-                                    <option value="true">Enabled</option>
-                                    <option value="false">Disabled</option>
+                                    <option value="true">启用</option>
+                                    <option value="false">禁用</option>
                                 </select>
                                 <span class="material-symbols-rounded">
                                     keyboard_arrow_down
@@ -186,11 +186,11 @@
                             </div>
                         </div>
                         <div class="form-control">
-                            <label for="allowLANConnection">Allow connections from LAN</label>
+                            <label for="allowLANConnection" title="开启后同一局域网内的设备也能连接本代理；关闭则只接受公网连接。">允许局域网（LAN）设备连接</label>
                             <div class="select-wrapper">
                                 <select id="allowLANConnection" name="allowLANConnection">
-                                    <option value="true">Enabled</option>
-                                    <option value="false">Disabled</option>
+                                    <option value="true">启用</option>
+                                    <option value="false">禁用</option>
                                 </select>
                                 <span class="material-symbols-rounded">
                                     keyboard_arrow_down
@@ -198,14 +198,14 @@
                             </div>
                         </div>
                         <div class="form-control">
-                            <label for="logLevel">Log Level</label>
+                            <label for="logLevel" title="Worker 运行日志的详细程度，排查连接问题时可临时调成 debug。">日志级别</label>
                             <div class="select-wrapper">
                                 <select id="logLevel" name="logLevel">
-                                    <option value="none">Disabled</option>
-                                    <option value="warning">Warning</option>
-                                    <option value="error">Error</option>
-                                    <option value="info">Info</option>
-                                    <option value="debug">Debug</option>
+                                    <option value="none">关闭</option>
+<option value="warning">警告</option>
+<option value="error">错误</option>
+<option value="info">信息</option>
+<option value="debug">调试</option>
                                 </select>
                                 <span class="material-symbols-rounded">
                                     keyboard_arrow_down
@@ -213,28 +213,29 @@
                             </div>
                         </div>
                         <div class="form-control">
-                            <label for="customDomain">Custom Domain</label>
+                            <label for="customDomain" title="已托管在 Cloudflare 且已接入本项目的域名。填写后订阅里的地址会改用该域名。">自定义域名</label>
                             <div>
                                 <input type="text" id="customDomain" name="customDomain">
                             </div>
                         </div>
                         <div class="form-control">
-                            <label for="dohUrl">Underlying DoH</label>
+                            <label for="dohUrl" title="Worker 向这个 DNS over HTTPS 服务发起解析。留空则使用 Cloudflare 默认地址。">底层 DoH 服务地址</label>
                             <div>
                                 <input type="text" id="dohUrl" name="dohUrl">
                             </div>
                         </div>
                         <div class="form-control">
                             <label for="securePath">
-                                Panel - Subscriptions Path<span class="material-symbols-rounded"
+                                面板与订阅路径<span class="material-symbols-rounded"
                                     onclick="randPath()">refresh</span>
                             </label>
                             <div>
                                 <input type="text" id="securePath" name="securePath" required>
                             </div>
+                            <p class="field-note">面板与订阅共用的私密路径。修改并应用后，旧的面板地址和全部订阅地址都会失效，需要重新分发。</p>
                         </div>
                         <div class="form-control">
-                            <label for="fallback">Fallback Domain</label>
+                            <label for="fallback" title="访问面板路径以外的地址时，Worker 会反向代理到这个站点作为伪装。留空则非面板路径一律返回 404。">Fallback 域名（伪装站点）</label>
                             <div>
                                 <input type="text" id="fallback" name="fallback">
                             </div>
@@ -242,7 +243,7 @@
                     </div>
                 </details>
                 <a class="help-icon" href="https://bia-pain-bache.github.io/BPB-Worker-Panel/configuration/common/"
-                    target="_blank" title="Help">
+                    target="_blank" title="帮助文档">
                     <span class="material-symbols-rounded">info</span>
                 </a>
             </div>
@@ -254,7 +255,7 @@
                     </summary>
                     <div class="section">
                         <div class="form-control">
-                            <label for="protocols">Protocols</label>
+                            <label for="protocols" title="订阅里包含哪些协议。VLESS 兼容性最好；Trojan 在部分网络环境下更容易穿过干扰。">协议</label>
                             <div class="select-wrapper">
                                 <select id="protocols" name="protocols">
                                     <option value="vless,trojan">VLESS & Trojan</option>
@@ -268,7 +269,7 @@
                         </div>
                         <div class="form-control">
                             <label for="vlUUID">
-                                VLESS UUID<span class="material-symbols-rounded" onclick="randUUID()">refresh</span>
+                                VLESS UUID<span class="material-symbols-rounded" onclick="randUUID()" title="随机生成一个新的 UUID">refresh</span>
                             </label>
                             <div>
                                 <input type="text" id="vlUUID" name="vlUUID" required>
@@ -276,35 +277,35 @@
                         </div>
                         <div class="form-control">
                             <label for="trPass">
-                                Trojan Password<span class="material-symbols-rounded"
-                                    onclick="randPassword()">refresh</span>
+                                Trojan 密码<span class="material-symbols-rounded"
+onclick="randPassword()" title="随机生成一个新密码">refresh</span>
                             </label>
                             <div>
                                 <input type="text" id="trPass" name="trPass" required>
                             </div>
                         </div>
                         <div class="form-control">
-                            <label for="remoteDNS">Remote DNS</label>
+                            <label for="remoteDNS" title="代理服务器这一侧用来解析目标网站的 DNS。">Remote DNS（远程解析）</label>
                             <div>
                                 <input type="text" id="remoteDNS" name="remoteDNS" required>
                             </div>
                         </div>
                         <div class="form-control">
-                            <label for="upstreamProxy">Upstream TCP Proxy</label>
+                            <label for="upstreamProxy" title="让代理服务器先经过一个上游代理再去连接目标，格式如 IP:端口 或 域名:端口。留空为直连。">上游 TCP 代理</label>
                             <div>
                                 <input type="text" id="upstreamProxy" name="upstreamProxy">
                             </div>
                         </div>
                         <div class="form-control">
-                            <label for="chainProxy">Chain Proxy</label>
+                            <label for="chainProxy" title="在代理服务器之后再串一层代理，流量多走一跳。留空为不链式。">链式代理</label>
                             <div>
                                 <input type="text" id="chainProxy" name="chainProxy">
                             </div>
                         </div>
                         <div class="form-control">
                             <label for="cleanIPs">
-                                Clean IPs - Domains<a class="url"
-                                    href="https://github.com/bia-pain-bache/Cloudflare-Clean-IP-Scanner" title="Scanner"
+                                优选 IP / 域名<a class="url"
+                                    href="https://github.com/bia-pain-bache/Cloudflare-Clean-IP-Scanner" title="IP 扫描工具"
                                     target="_blank" rel="noopener noreferrer">
                                     <span class="material-symbols-rounded">open_in_new</span>
                                 </a>
@@ -314,19 +315,19 @@
                             </div>
                         </div>
                         <div class="form-control">
-                            <span>TLS Ports</span>
+                            <span title="这些端口启用 TLS，属于 Cloudflare 支持且较不易被识别的端口。">TLS 端口</span>
                             <div>
                                 <div id="tls-ports" class="checkbox-container inner-container"></div>
                             </div>
                         </div>
                         <div id="none-tls" class="form-control" style="display: none;">
-                            <span>non-TLS Ports</span>
+                            <span title="这些端口是明文 HTTP。Xray 26.11.9 起禁止明文连接公网地址，勾选后生成的配置可能无法启动。">非 TLS 端口（HTTP）</span>
                             <div>
                                 <div id="non-tls-ports" class="checkbox-container inner-container"></div>
                             </div>
                         </div>
                         <div class="form-control">
-                            <label for="fingerprint">Fingerprint</label>
+                            <label for="fingerprint" title="客户端握手时伪装的浏览器 TLS 指纹，用于应对基于指纹的干扰。randomized 表示每次连接随机。">TLS 指纹</label>
                             <div class="select-wrapper">
                                 <select id="fingerprint" name="fingerprint">
                                     <option value="chrome">chrome</option>
@@ -346,17 +347,17 @@
                             </div>
                         </div>
                         <div class="form-control">
-                            <label for="bestPingInterval">Best Ping Interval</label>
+                            <label for="bestPingInterval" title="每隔多少秒重新探测一次各地址延迟，取值 10-90。数值越小切换越灵敏，探测请求也越多。">最优延迟检测间隔（秒）</label>
                             <div>
                                 <input type="number" id="bestPingInterval" name="bestPingInterval" min="10" max="90">
                             </div>
                         </div>
                         <div class="form-control">
-                            <label for="enableTFO">TCP Fast Open</label>
+                            <label for="enableTFO" title="TCP Fast Open，减少首次握手的往返次数。个别网络环境下无效，保持默认即可。">TCP Fast Open（TFO）</label>
                             <div class="select-wrapper">
                                 <select id="enableTFO" name="enableTFO">
-                                    <option value="true">Enabled</option>
-                                    <option value="false">Disabled</option>
+                                    <option value="true">启用</option>
+                                    <option value="false">禁用</option>
                                 </select>
                                 <span class="material-symbols-rounded">
                                     keyboard_arrow_down
@@ -365,13 +366,13 @@
                         </div>
                         <div class="container">
                             <div class="section">
-                                <h4><span class="material-symbols-rounded">tune</span> Proxy IP</h4>
+                                <h4><span class="material-symbols-rounded">tune</span> 代理 IP（Proxy IP）</h4>
                                 <div class="form-control">
-                                    <label for="proxyIpMode">Mode</label>
+                                    <label for="proxyIpMode" title="决定用哪种方式把 IPv4 目标转成 IPv6 出站。选 Proxy IP 时下方「代理 IP / 域名」生效；选 NAT64 时下方「NAT64 前缀」生效，两者互斥。">模式</label>
                                     <div class="select-wrapper">
                                         <select id="proxyIpMode" name="proxyIpMode">
-                                            <option value="proxyip">Proxy IP</option>
-                                            <option value="prefix">NAT64</option>
+                                            <option value="proxyip">Proxy IP（代理 IP 中转）</option>
+                                            <option value="prefix">NAT64（IPv6 前缀直连）</option>
                                         </select>
                                         <span class="material-symbols-rounded">
                                             keyboard_arrow_down
@@ -380,7 +381,7 @@
                                 </div>
                                 <div class="form-control">
                                     <label for="proxyIPs">
-                                        Proxy IPs - Domains<a class="url" href="./proxy-ip" title="Proxy IPs"
+                                        代理 IP / 域名<a class="url" href="./proxy-ip" title="代理 IP 列表"
                                             target="_blank" rel="noopener noreferrer">
                                             <span class="material-symbols-rounded">open_in_new</span>
                                         </a>
@@ -390,10 +391,10 @@
                                     </div>
                                 </div>
                                 <div class="form-control">
-                                    <label for="prefixes">
-                                        NAT64 Prefixes<a class="url"
+                                    <label for="prefixes" title="仅在上方模式选择 NAT64 时生效。每行一个前缀，格式如 2602:fc59:b0:64::。留空则使用内置默认前缀。">
+                                        NAT64 前缀<a class="url"
                                             href="https://github.com/xiaocaixiang/BPB-Worker-Panel/blob/main/docs/NAT64Prefixes.md"
-                                            title="NAT64 prefixes" target="_blank" rel="noopener noreferrer">
+                                            title="NAT64 前缀说明文档" target="_blank" rel="noopener noreferrer">
                                             <span class="material-symbols-rounded">open_in_new</span>
                                         </a>
                                     </label>
@@ -405,13 +406,13 @@
                         </div>
                         <div class="container">
                             <div class="section">
-                                <h4><span class="material-symbols-rounded">tune</span> ECH</h4>
+                                <h4><span class="material-symbols-rounded">tune</span> ECH（加密客户端问候）</h4>
                                 <div class="form-control">
-                                    <label for="enableECH">ECH</label>
+                                    <label for="enableECH" title="Encrypted Client Hello，把 SNI 也加密。部分网络环境下开启更稳，个别客户端不支持。">ECH</label>
                                     <div class="select-wrapper">
                                         <select id="enableECH" name="enableECH">
-                                            <option value="true">Enabled</option>
-                                            <option value="false">Disabled</option>
+                                            <option value="true">启用</option>
+                                            <option value="false">禁用</option>
                                         </select>
                                         <span class="material-symbols-rounded">
                                             keyboard_arrow_down
@@ -419,7 +420,7 @@
                                     </div>
                                 </div>
                                 <div class="form-control">
-                                    <label for="echServerName">ECH Server Name</label>
+                                    <label for="echServerName" title="ECH 使用的服务端域名，一般填你的自定义域名或 Cloudflare 分配的域名。留空由 Cloudflare 决定。">ECH 服务端域名</label>
                                     <div>
                                         <input type="text" id="echServerName" name="echServerName">
                                     </div>
@@ -428,21 +429,21 @@
                         </div>
                         <div class="container">
                             <div class="section">
-                                <h4><span class="material-symbols-rounded">tune</span> Custom CDN</h4>
+                                <h4><span class="material-symbols-rounded">tune</span> 自定义 CDN</h4>
                                 <div class="form-control">
-                                    <label for="customCdnAddrs">Addresses</label>
+                                    <label for="customCdnAddrs" title="自建或第三方 CDN 的地址列表，每行一个 IP 或域名。留空则使用 Cloudflare 官方 Anycast。">自定义 CDN 地址</label>
                                     <div>
                                         <textarea id="customCdnAddrs" name="customCdnAddrs" rows="1"></textarea>
                                     </div>
                                 </div>
                                 <div class="form-control">
-                                    <label for="customCdnHost">Host</label>
+                                    <label for="customCdnHost" title="连接上述地址时发送的 Host 头，通常需要与 CDN 侧配置一致。">Host（主机名）</label>
                                     <div>
                                         <input type="text" id="customCdnHost" name="customCdnHost">
                                     </div>
                                 </div>
                                 <div class="form-control">
-                                    <label for="customCdnSni">SNI</label>
+                                    <label for="customCdnSni" title="TLS 握手携带的服务器名称，一般与自定义域名一致。">SNI（服务器名称指示）</label>
                                     <div>
                                         <input type="text" id="customCdnSni" name="customCdnSni">
                                     </div>
@@ -453,7 +454,7 @@
                 </details>
                 <a class="help-icon"
                     href="https://bia-pain-bache.github.io/BPB-Worker-Panel/configuration/vless-trojan/" target="_blank"
-                    title="Help">
+                    title="帮助文档">
                     <span class="material-symbols-rounded">info</span>
                 </a>
             </div>
@@ -461,18 +462,18 @@
             <div class="accordion-item">
                 <details>
                     <summary>
-                        <h3>Xray Fragment</h3>
+                        <h3>Xray Fragment（握手分片）</h3>
                     </summary>
                     <div class="section">
                         <div class="form-control">
-                            <label for="fragmentMode">Mode</label>
+                            <label for="fragmentMode" title="在 TLS 握手阶段插入分片以应对基于握手的干扰。预设档位会自动填好下面的数值；仅 Xray 与 sing-box 订阅提供分片配置。">模式</label>
                             <div class="select-wrapper">
                                 <select id="fragmentMode" name="fragmentMode" onchange="handleFragmentMode()">
-                                    <option value="custom">Custom</option>
-                                    <option value="low">Low</option>
-                                    <option value="medium">Medium</option>
-                                    <option value="high">High</option>
-                                    <option value="severe">Severe</option>
+                                    <option value="custom">自定义</option>
+                                    <option value="low">轻度</option>
+                                    <option value="medium">中度</option>
+                                    <option value="high">高度</option>
+                                    <option value="severe">严格</option>
                                 </select>
                                 <span class="material-symbols-rounded">
                                     keyboard_arrow_down
@@ -480,7 +481,7 @@
                             </div>
                         </div>
                         <div class="form-control">
-                            <label for="fragmentPackets">Packets</label>
+                            <label for="fragmentPackets" title="要分片的握手包类型。tlshello 只分片 ClientHello，1-1 到 1-5 表示按序号分片前若干个包。">分片包（Packets）</label>
                             <div class="select-wrapper">
                                 <select id="fragmentPackets" name="fragmentPackets">
                                     <option value="tlshello">tlshello</option>
@@ -495,7 +496,7 @@
                             </div>
                         </div>
                         <div class="form-control">
-                            <label for="fragmentLengthMin">Length</label>
+                            <label for="fragmentLengthMin" title="每个分片的长度范围，单位字节。">分片长度</label>
                             <div class="min-max">
                                 <input type="number" id="fragmentLengthMin" name="fragmentLengthMin" min="1" required>
                                 <span>-</span>
@@ -503,7 +504,7 @@
                             </div>
                         </div>
                         <div class="form-control">
-                            <label for="fragmentDelayMin">Delay</label>
+                            <label for="fragmentDelayMin" title="分片之间的间隔，单位毫秒。">分片间隔</label>
                             <div class="min-max">
                                 <input type="number" id="fragmentDelayMin" name="fragmentDelayMin" min="1" max="30"
                                     required>
@@ -513,7 +514,7 @@
                             </div>
                         </div>
                         <div class="form-control">
-                            <label for="fragmentMaxSplitMin">Max Split</label>
+                            <label for="fragmentMaxSplitMin" title="单个握手包最多被拆成几段。">最大分片数</label>
                             <div class="min-max">
                                 <input type="number" id="fragmentMaxSplitMin" name="fragmentMaxSplitMin" min="2">
                                 <span>-</span>
@@ -523,7 +524,7 @@
                     </div>
                 </details>
                 <a class="help-icon" href="https://bia-pain-bache.github.io/BPB-Worker-Panel/configuration/fragment/"
-                    target="_blank" title="Help">
+                    target="_blank" title="帮助文档">
                     <span class="material-symbols-rounded">info</span>
                 </a>
             </div>
@@ -531,17 +532,17 @@
             <div class="accordion-item">
                 <details>
                     <summary>
-                        <h3>External Raw Configs</h3>
+                        <h3>外部 Raw 配置</h3>
                     </summary>
                     <div class="section">
                         <div class="form-control">
-                            <label for="customSubs">Subscriptions</label>
+                            <label for="customSubs" title="第三方订阅地址，每行一个。这些配置会原样合并进你的订阅，不与本面板的设置冲突。">外部订阅链接</label>
                             <div>
                                 <textarea id="customSubs" name="customSubs" rows="1" wrap="off"></textarea>
                             </div>
                         </div>
                         <div class="form-control">
-                            <label for="customConfigs">Single Configs</label>
+                            <label for="customConfigs" title="单条配置链接，每行一个，例如 vless://... 或 trojan://...。">单条配置</label>
                             <div>
                                 <textarea id="customConfigs" name="customConfigs" rows="1" wrap="off"></textarea>
                             </div>
@@ -550,7 +551,7 @@
                 </details>
                 <a class="help-icon"
                     href="https://bia-pain-bache.github.io/BPB-Worker-Panel/configuration/external-configs/"
-                    target="_blank" title="Help">
+                    target="_blank" title="帮助文档">
                     <span class="material-symbols-rounded">info</span>
                 </a>
             </div>
@@ -558,19 +559,19 @@
             <div class="accordion-item">
                 <details>
                     <summary>
-                        <h3>Warp General</h3>
+                        <h3>Warp 通用</h3>
                     </summary>
                     <div class="section">
                         <div class="form-control">
-                            <label for="warpRemoteDNS">Remote DNS</label>
+                            <label for="warpRemoteDNS" title="Warp 出口侧使用的 DNS。">Remote DNS（远程解析）</label>
                             <div>
                                 <input type="text" id="warpRemoteDNS" name="warpRemoteDNS" required>
                             </div>
                         </div>
                         <div class="form-control">
                             <label for="warpEndpoints">
-                                Endpoints<a class="url" href="https://github.com/bia-pain-bache/BPB-Warp-Scanner"
-                                    title="Scanner" target="_blank" rel="noopener noreferrer">
+                                Warp 端点<a class="url" href="https://github.com/bia-pain-bache/BPB-Warp-Scanner"
+                                    title="IP 扫描工具" target="_blank" rel="noopener noreferrer">
                                     <span class="material-symbols-rounded">open_in_new</span>
                                 </a>
                             </label>
@@ -579,18 +580,18 @@
                             </div>
                         </div>
                         <div class="form-control">
-                            <label for="warpBestPingInterval">Best Ping Interval</label>
+                            <label for="warpBestPingInterval" title="Warp 端点的最优延迟检测间隔（秒），取值 10-90。">最优延迟检测间隔（秒）</label>
                             <div>
                                 <input type="number" id="warpBestPingInterval" name="warpBestPingInterval" min="10"
                                     max="90">
                             </div>
                         </div>
                         <div class="form-control">
-                            <label for="warpReservedBytes">Reserved Bytes</label>
+                            <label for="warpReservedBytes" title="WireGuard 握手保留字段。个别网络环境下开启后连接更稳定。">Reserved Bytes（保留字段）</label>
                             <div class="select-wrapper">
                                 <select id="warpReservedBytes" name="warpReservedBytes">
-                                    <option value="true">Enabled</option>
-                                    <option value="false">Disabled</option>
+                                    <option value="true">启用</option>
+                                    <option value="false">禁用</option>
                                 </select>
                                 <span class="material-symbols-rounded">
                                     keyboard_arrow_down
@@ -598,16 +599,16 @@
                             </div>
                         </div>
                         <div class="dashboard-action">
-                            <span>Renew Warp Accounts</span>
+                            <span>续签 Warp 账户</span>
                             <button type="button" class="button" onclick="renewWarpAccounts(this)">
                                 <span id="warp-update" class="material-symbols-rounded">autorenew</span>
-                                Renew
+                                续签
                             </button>
                         </div>
                     </div>
                 </details>
                 <a class="help-icon" href="https://bia-pain-bache.github.io/BPB-Worker-Panel/configuration/warp/"
-                    target="_blank" title="Help">
+                    target="_blank" title="帮助文档">
                     <span class="material-symbols-rounded">info</span>
                 </a>
             </div>
@@ -622,15 +623,15 @@
                             <div class="section">
                                 <h4><span class="material-symbols-rounded">tune</span> MahsaNG Noise</h4>
                                 <div class="form-control">
-                                    <label for="knockerNoiseMode">Mode</label>
+                                    <label for="knockerNoiseMode" title="MahsaNG / xray-knocker 的噪声模式：none、quic、random，或形如 ee0000000108aaaa 的十六进制串。">模式</label>
                                     <div>
                                         <input type="text" id="knockerNoiseMode" name="knockerNoiseMode"
-                                            title="Fill in 'none', 'quic', 'random', or any HEX string like 'ee0000000108aaaa'"
+                                            title="可填 none、quic、random，或任意十六进制串，例如 ee0000000108aaaa"
                                             required>
                                     </div>
                                 </div>
                                 <div class="form-control">
-                                    <label for="knockerNoiseCountMin">Count</label>
+                                    <label for="knockerNoiseCountMin" title="每次连接发送的噪声包数量范围。">噪声包数量</label>
                                     <div class="min-max">
                                         <input type="number" id="knockerNoiseCountMin" name="knockerNoiseCountMin"
                                             min="1" required>
@@ -640,7 +641,7 @@
                                     </div>
                                 </div>
                                 <div class="form-control">
-                                    <label for="knockerNoiseSizeMin">Size</label>
+                                    <label for="knockerNoiseSizeMin" title="每个噪声包的字节大小范围。">噪声包大小（字节）</label>
                                     <div class="min-max">
                                         <input type="number" id="knockerNoiseSizeMin" name="knockerNoiseSizeMin" min="1"
                                             required>
@@ -650,7 +651,7 @@
                                     </div>
                                 </div>
                                 <div class="form-control">
-                                    <label for="knockerNoiseDelayMin">Delay</label>
+                                    <label for="knockerNoiseDelayMin" title="相邻噪声包之间的间隔，单位毫秒。">噪声包间隔（毫秒）</label>
                                     <div class="min-max">
                                         <input type="number" id="knockerNoiseDelayMin" name="knockerNoiseDelayMin"
                                             min="1" required>
@@ -665,14 +666,14 @@
                             <div class="section">
                                 <h4><span class="material-symbols-rounded">tune</span> Clash - Amnezia Noise</h4>
                                 <div class="form-control">
-                                    <label for="amneziaNoiseCount">Count</label>
+                                    <label for="amneziaNoiseCount" title="Clash / Amnezia 订阅发送的噪声包数量。">噪声包数量</label>
                                     <div>
                                         <input type="number" id="amneziaNoiseCount" name="amneziaNoiseCount" min="1"
                                             required>
                                     </div>
                                 </div>
                                 <div class="form-control">
-                                    <label for="amneziaNoiseSizeMin">Size</label>
+                                    <label for="amneziaNoiseSizeMin" title="每个噪声包的字节大小范围。">噪声包大小（字节）</label>
                                     <div class="min-max">
                                         <input type="number" id="amneziaNoiseSizeMin" name="amneziaNoiseSizeMin" min="1"
                                             required>
@@ -695,7 +696,7 @@
                     </div>
                 </details>
                 <a class="help-icon" href="https://bia-pain-bache.github.io/BPB-Worker-Panel/configuration/warp-pro/"
-                    target="_blank" title="Help">
+                    target="_blank" title="帮助文档">
                     <span class="material-symbols-rounded">info</span>
                 </a>
             </div>
@@ -703,13 +704,13 @@
             <div class="accordion-item">
                 <details>
                     <summary>
-                        <h3>Routing Rules</h3>
+                        <h3>分流规则</h3>
                     </summary>
                     <div class="section">
                         <div class="container">
-                            <h4><span class="material-symbols-rounded">tune</span> Preset Rules</h4>
+                            <h4><span class="material-symbols-rounded">tune</span> 预设规则</h4>
                             <div class="form-control">
-                                <span>Bypass rules</span>
+                                <span title="勾选后这些站点走直连，不经过代理。">直连规则（Bypass）</span>
                                 <div>
                                     <div id="bypass-rules" class="checkbox-container inner-container">
                                         <div class="checkbox-wrapper">
@@ -728,59 +729,59 @@
                                 </div>
                             </div>
                             <div class="form-control">
-                                <span>Block rules</span>
+                                <span title="勾选后这些流量会被直接拦截。">拦截规则（Block）</span>
                                 <div>
                                     <div id="block-rules" class="checkbox-container inner-container">
                                         <div class="checkbox-wrapper">
                                             <input type="checkbox" id="blockAds" name="blockAds" value="true">
-                                            <label for="blockAds">Ads.</label>
+                                            <label for="blockAds" title="拦截常见广告域名。">广告</label>
                                         </div>
                                         <div class="checkbox-wrapper">
                                             <input type="checkbox" id="blockPorn" name="blockPorn" value="true">
-                                            <label for="blockPorn">Porn</label>
+                                            <label for="blockPorn" title="拦截常见成人内容域名。">色情</label>
                                         </div>
                                         <div class="checkbox-wrapper">
                                             <input type="checkbox" id="blockUDP443" name="blockUDP443" value="true">
-                                            <label for="blockUDP443">QUIC</label>
+                                            <label for="blockUDP443" title="拦截 UDP 443（QUIC / HTTP3）。部分网络环境下关闭它反而更稳。">QUIC</label>
                                         </div>
                                         <div class="checkbox-wrapper">
                                             <input type="checkbox" id="blockMalware" name="blockMalware" value="true"
                                                 onchange="handleRiskyRules(event)">
-                                            <label for="blockMalware" title="Needs a geosite.dat that contains this category. The official Xray geodata no longer ships malware / phishing / cryptominers, so some clients fail to load the config.">Malware</label>
+                                            <label for="blockMalware" title="需要客户端自带的 geosite.dat 包含该分类。Xray 官方 geo 数据已不再提供 malware / phishing / cryptominers，v2rayN、MahsaNG 等客户端一般自带，所以能否生效取决于你的客户端。">恶意软件</label>
                                         </div>
                                         <div class="checkbox-wrapper">
                                             <input type="checkbox" id="blockPhishing" name="blockPhishing" value="true"
                                                 onchange="handleRiskyRules(event)">
-                                            <label for="blockPhishing" title="Needs a geosite.dat that contains this category. The official Xray geodata no longer ships malware / phishing / cryptominers, so some clients fail to load the config.">Phishing</label>
+                                            <label for="blockPhishing" title="需要客户端自带的 geosite.dat 包含该分类。Xray 官方 geo 数据已不再提供 malware / phishing / cryptominers，v2rayN、MahsaNG 等客户端一般自带，所以能否生效取决于你的客户端。">钓鱼网站</label>
                                         </div>
                                         <div class="checkbox-wrapper">
                                             <input type="checkbox" id="blockCryptominers" name="blockCryptominers"
                                                 value="true" onchange="handleRiskyRules(event)">
-                                            <label for="blockCryptominers" title="Needs a geosite.dat that contains this category. The official Xray geodata no longer ships malware / phishing / cryptominers, so some clients fail to load the config.">Cryptominers</label>
+                                            <label for="blockCryptominers" title="需要客户端自带的 geosite.dat 包含该分类。Xray 官方 geo 数据已不再提供 malware / phishing / cryptominers，v2rayN、MahsaNG 等客户端一般自带，所以能否生效取决于你的客户端。">挖矿程序</label>
                                         </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
                         <div class="container">
-                            <h4><span class="material-symbols-rounded">tune</span> Custom Rules</h4>
+                            <h4><span class="material-symbols-rounded">tune</span> 自定义规则</h4>
                             <div class="form-control">
-                                <label for="customBypassRules">Bypass IPs - Domains</label>
+                                <label for="customBypassRules" title="每行一个 IP 或域名，命中后直连。支持通配符，例如 *.example.com。">直连 IP / 域名</label>
                                 <div>
                                     <textarea id="customBypassRules" name="customBypassRules" rows="1"></textarea>
                                 </div>
                             </div>
                             <div class="form-control">
-                                <label for="customBlockRules">Block IPs - Domains</label>
+                                <label for="customBlockRules" title="每行一个 IP 或域名，命中后直接拦截。">拦截 IP / 域名</label>
                                 <div>
                                     <textarea id="customBlockRules" name="customBlockRules" rows="1"></textarea>
                                 </div>
                             </div>
                         </div>
                         <div class="container">
-                            <h4><span class="material-symbols-rounded">tune</span> Sanction Rules</h4>
+                            <h4><span class="material-symbols-rounded">tune</span> 防制裁规则</h4>
                             <div class="form-control">
-                                <span>Bypass rules</span>
+                                <span title="勾选后这些站点走直连，不经过代理。">直连规则（Bypass）</span>
                                 <div>
                                     <div id="bypass-sanction-rules" class="checkbox-container inner-container">
                                         <div class="checkbox-wrapper">
@@ -842,7 +843,7 @@
                                 </div>
                             </div>
                             <div class="form-control">
-                                <label for="customBypassSanctionRules">Bypass Domains</label>
+                                <label for="customBypassSanctionRules" title="在上方预设之外额外直连的域名，每行一个。这些域名走 Anti Sanction DNS 解析。">额外直连域名</label>
                                 <div>
                                     <textarea id="customBypassSanctionRules" name="customBypassSanctionRules"
                                         rows="1"></textarea>
@@ -853,7 +854,7 @@
                 </details>
                 <a class="help-icon"
                     href="https://bia-pain-bache.github.io/BPB-Worker-Panel/configuration/routing-rules/"
-                    target="_blank" title="Help">
+                    target="_blank" title="帮助文档">
                     <span class="material-symbols-rounded">info</span>
                 </a>
             </div>
@@ -861,51 +862,51 @@
             <div class="accordion-item">
                 <details>
                     <summary>
-                        <h3>Import - Export</h3>
+                        <h3>导入 / 导出</h3>
                     </summary>
                     <div class="section">
 
                         <div class="container">
-                            <h4><span class="material-symbols-rounded">link</span>Remote Settings</h4>
+                            <h4><span class="material-symbols-rounded">link</span>远程配置</h4>
                             <div class="form-control">
-                                <label for="remoteSettings">Remote URL</label>
+                                <label for="remoteSettings" title="一个返回 base64 编码 JSON 的地址，内容就是本面板导出的配置。">远程配置地址</label>
                                 <div>
                                     <input type="text" id="remoteSettings" name="remoteSettings">
                                 </div>
                             </div>
                             <div class="dashboard-action">
-                                <span>Import Remote</span>
+                                <span>从远程导入</span>
                                 <button type="button" id="fetchSettingsBtn" class="button"
                                     onclick="importRemoteSettings(event)">
                                     <span class="material-symbols-rounded">cloud_download</span>
-                                    Import
+                                    导入
                                 </button>
                             </div>
                             <div class="dashboard-action">
-                                <span>Share Yours</span>
+                                <span>分享我的配置</span>
                                 <button type="button" class="button" onclick="shareSettings()">
                                     <span class="material-symbols-rounded">share</span>
-                                    Share
+                                    分享
                                 </button>
                             </div>
                         </div>
 
                         <div class="container">
-                            <h4><span class="material-symbols-rounded">draft</span>File Settings</h4>
+                            <h4><span class="material-symbols-rounded">draft</span>本地文件</h4>
                             <div class="dashboard-action">
-                                <span>Import File</span>
+                                <span>从文件导入</span>
                                 <button type="button" class="button" onclick="importFile()">
                                     <span class="material-symbols-rounded">upload</span>
                                     <input type="file" id="fileInput" accept=".dat" style="display: none;"
                                         onchange="importFileSettings(event)" />
-                                    Import
+                                    导入
                                 </button>
                             </div>
                             <div class="dashboard-action">
-                                <span>Export File</span>
+                                <span>导出到文件</span>
                                 <button type="button" class="button" onclick="exportFileSettings(event)">
                                     <span class="material-symbols-rounded">download</span>
-                                    Export
+                                    导出
                                 </button>
                             </div>
                         </div>
@@ -913,7 +914,7 @@
                 </details>
                 <a class="help-icon"
                     href="https://bia-pain-bache.github.io/BPB-Worker-Panel/configuration/import-export/"
-                    target="_blank" title="Help">
+                    target="_blank" title="帮助文档">
                     <span class="material-symbols-rounded">info</span>
                 </a>
             </div>
@@ -923,9 +924,9 @@
                     <span class="material-symbols-rounded">
                         check_circle
                     </span>
-                    Apply
+                    应用
                 </button>
-                <button type="button" class="panel-settings" title="Reset panel settings to default"
+                <button type="button" class="panel-settings" title="把面板设置恢复为默认值（保留 UUID、密码与路径）"
                     onclick="resetSettings(this)">
                     <span class="material-symbols-rounded">
                         settings_backup_restore
@@ -937,11 +938,11 @@
     </div>
 
     <div id="subscriptions" class="form-container container">
-        <h2><span class="material-symbols-rounded">link</span> Subscriptions</h2>
+        <h2><span class="material-symbols-rounded">link</span> 订阅链接</h2>
     </div>
 
     <div class="form-container container">
-        <h2><span class="material-symbols-rounded">dns</span> DNS over HTTPS</h2>
+        <h2><span class="material-symbols-rounded">dns</span> DNS over HTTPS（DoH 地址）</h2>
         <div class="value-container">
             <div class="output-container">
                 <span id="doh" class="output"></span>
@@ -973,13 +974,13 @@
                             <span class="material-symbols-rounded">
                                 check_circle
                             </span>
-                            Ok
+                            确定
                         </button>
                         <button class="button message-cancel-btn">
                             <span class="material-symbols-rounded">
                                 cancel
                             </span>
-                            Cancel
+                            取消
                         </button>
                     </div>
                 </div>
@@ -992,19 +993,15 @@
         <div id="resetPassModal" class="modal" hidden>
             <div class="modal-content">
                 <div class="modal-header">
-                    <span class="modal-title">Reset Password</span>
+                    <span class="modal-title">修改密码</span>
                     <span id="closeResetPass" class="material-symbols-rounded modal-close">
                         close
                     </span>
                 </div>
                 <form class="config-form">
                     <div class="section">
-                        <div id="usernameContainer" class="modal-form-control" style="display: none;">
-                            <label for="username">Cloudflare Email</label>
-                            <input type="text" id="username" name="username" autocomplete="on">
-                        </div>
                         <div class="modal-form-control">
-                            <label for="newPassword">New Password</label>
+                            <label for="newPassword">新密码</label>
                             <div class="password-wrapper">
                                 <input type="password" id="newPassword" name="newPassword" required>
                                 <span class="material-symbols-rounded show-hide">
@@ -1013,7 +1010,7 @@
                             </div>
                         </div>
                         <div class="modal-form-control">
-                            <label for="confirmPassword">Confirm Password</label>
+                            <label for="confirmPassword">确认新密码</label>
                             <div class="password-wrapper">
                                 <input type="password" id="confirmPassword" name="confirmPassword" required>
                                 <span class="material-symbols-rounded show-hide">
@@ -1022,12 +1019,13 @@
                             </div>
                         </div>
                     </div>
+                    <p class="field-note">密码至少 8 位，并且必须同时包含大写字母和数字。首次进入面板时在这里设置密码；保存之后请用这个新密码登录，登录不再需要 Cloudflare 邮箱。</p>
                     <div id="passwordError" class="password-error"></div>
                     <button id="changePasswordBtn" type="submit" class="button">
                         <span class="material-symbols-rounded">
                             save
                         </span>
-                        Save
+                        保存
                     </button>
                 </form>
             </div>
@@ -1047,7 +1045,7 @@
 
         <div>
             <div class="header-container">
-                <h2><span class="material-symbols-rounded">fingerprint</span> My IP</h2>
+                <h2><span class="material-symbols-rounded">fingerprint</span> 我的 IP</h2>
                 <button type="button" id="refresh-geo-location" class="refresh-geo-location" onclick="fetchIPInfo()">
                     <span class="material-symbols-rounded">
                         refresh
@@ -1058,29 +1056,29 @@
                 <table id="ips">
                     <thead>
                         <tr>
-                            <th scope="col">Information</th>
-                            <th scope="col">Cloudflare targets</th>
-                            <th scope="col">Other targets</th>
+                            <th scope="col">信息</th>
+                            <th scope="col">Cloudflare 出口</th>
+                            <th scope="col">其他出口</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr>
-                            <td>IP</td>
+                            <td>IP 地址</td>
                             <td id="cf-ip"></td>
                             <td id="ip"></td>
                         </tr>
                         <tr>
-                            <td>Country</td>
+                            <td>国家 / 地区</td>
                             <td id="cf-country"></td>
                             <td id="country"></td>
                         </tr>
                         <tr>
-                            <td>City</td>
+                            <td>城市</td>
                             <td id="cf-city"></td>
                             <td id="city"></td>
                         </tr>
                         <tr>
-                            <td>ISP</td>
+                            <td>运营商</td>
                             <td id="cf-isp"></td>
                             <td id="isp"></td>
                         </tr>
@@ -1093,15 +1091,15 @@
 
     <div class="form-container container">
         <div class="header-container">
-            <h2><span class="material-symbols-rounded">verified</span> Supported Clients</h2>
+            <h2><span class="material-symbols-rounded">verified</span> 支持的客户端</h2>
         </div>
         <div class="info-table">
             <table>
                 <thead>
                     <tr>
-                        <th scope="col">Client</th>
-                        <th scope="col">Minimum Requirement</th>
-                        <th scope="col">Get Latest</th>
+                        <th scope="col">客户端</th>
+                        <th scope="col">最低版本要求</th>
+                        <th scope="col">下载最新版</th>
                     </tr>
                 </thead>
                 <tbody id="supported-clients"></tbody>

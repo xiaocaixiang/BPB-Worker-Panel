@@ -2,6 +2,11 @@ import { HttpStatus, respond } from '@common';
 import { SignJWT, jwtVerify } from 'jose';
 import { getGlobals } from '@settings';
 
+// The first password is claimed from the panel before anybody is logged in, and the login form
+// is the only other way in, so the strength rule is enforced here and not only in the browser.
+const PASSWORD_POLICY = /^(?=.*[A-Z])(?=.*\d).{8,}$/;
+const PASSWORD_POLICY_MESSAGE = 'Password must contain at least one capital letter, one number, and be at least 8 characters long.';
+
 export function logout(): Response {
     return respond(true, HttpStatus.OK, 'Successfully logged out!', null, {
         'Set-Cookie': 'jwtToken=; Path=/; Secure; SameSite=Strict; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT',
@@ -16,9 +21,10 @@ export async function generateJWTToken(request: Request, env: Env): Promise<Resp
 
     const data = await request.json() as any;
     const savedPass = await env.kv.get('pwd');
-    const { accEmail } = getGlobals();
-    const username = data.username?.toLowerCase();
-    if (username !== accEmail || data.password !== savedPass) {
+    // The panel is guarded by its own password. The Cloudflare account email is not part of the
+    // login any more, so a forgotten or mistyped address can never lock the owner out. A stale
+    // username field left behind by an older cached page is simply ignored.
+    if (!savedPass || data.password !== savedPass) {
         return respond(false, HttpStatus.UNAUTHORIZED, 'Wrong Credentials.');
     }
 
@@ -83,21 +89,17 @@ export async function resetPassword(request: Request, env: Env): Promise<Respons
     }
 
     const data = await request.json() as any;
-    const { accEmail } = getGlobals();
+    const password = typeof data?.password === 'string' ? data.password.trim() : '';
 
-    if (!auth && !data.username) {
-        return respond(false, HttpStatus.BAD_REQUEST, 'Missing username.');
+    if (!PASSWORD_POLICY.test(password)) {
+        return respond(false, HttpStatus.BAD_REQUEST, PASSWORD_POLICY_MESSAGE);
     }
 
-    if (data.username && data.username !== accEmail) {
-        return respond(false, HttpStatus.BAD_REQUEST, 'Wrong username.');
-    }
-
-    if (data.password === oldPwd) {
+    if (password === oldPwd) {
         return respond(false, HttpStatus.BAD_REQUEST, 'Please enter a new Password.');
     }
 
-    await env.kv.put('pwd', data.password);
+    await env.kv.put('pwd', password);
 
     return respond(true, HttpStatus.OK, 'Successfully logged in!', null, {
         'Set-Cookie': 'jwtToken=; Path=/; Secure; SameSite=Strict; Expires=Thu, 01 Jan 1970 00:00:00 GMT',

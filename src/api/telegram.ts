@@ -137,9 +137,9 @@ interface TgUpdate {
 function mainKeyboard() {
     return {
         inline_keyboard: [
-            [{ text: '🔗 Get Config', callback_data: 'sub' }],
-            [{ text: '📱 Supported Clients', callback_data: 'clients' }],
-            [{ text: '📊 Usage', callback_data: 'usage' }],
+            [{ text: '🔗 获取配置', callback_data: 'sub' }],
+            [{ text: '📱 支持的客户端', callback_data: 'clients' }],
+            [{ text: '📊 用量', callback_data: 'usage' }],
         ]
     };
 }
@@ -153,7 +153,7 @@ function subKeyboard() {
     return {
         inline_keyboard: [
             ...subs,
-            [{ text: '◀️ Back', callback_data: 'main' }]
+            [{ text: '◀️ 返回', callback_data: 'main' }]
         ]
     };
 }
@@ -161,8 +161,8 @@ function subKeyboard() {
 function usageKeyboard() {
     return {
         inline_keyboard: [
-            [{ text: '🔄 Refresh', callback_data: 'usage_refresh' }],
-            [{ text: '◀️ Back', callback_data: 'main' }]
+            [{ text: '🔄 刷新', callback_data: 'usage_refresh' }],
+            [{ text: '◀️ 返回', callback_data: 'main' }]
         ]
     };
 }
@@ -176,7 +176,7 @@ function clientsKeyboard() {
     return {
         inline_keyboard: [
             ...suppClients,
-            [{ text: '◀️ Back', callback_data: 'main' }]
+            [{ text: '◀️ 返回', callback_data: 'main' }]
         ]
     };
 }
@@ -193,26 +193,26 @@ async function tgFetch(token: string, method: string, body: any): Promise<any> {
 function buildUsageText(totalUsage: number, panelUsage: number): string {
     const panelReqPct = Math.ceil(Number(panelUsage) / 100000 * 100);
     const totalReqPct = Math.ceil(Number(totalUsage) / 100000 * 100);
-    const today = new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    const today = new Date().toLocaleDateString('zh-CN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 
     let text = [
-        '📊 <b>Cloudflare Workers Usage</b>',
+        '📊 <b>Cloudflare Workers 用量</b>',
         `━━━━━━━━━━━━━━━━`,
-        `📅 Today: ${today}`,
+        `📅 今天：${today}`,
         '',
-        `🔵 <b>${_project_} requests</b>`,
+        `🔵 <b>${_project_} 请求数</b>`,
         `${panelUsage} / 100,000 (${panelReqPct}%)`,
         '',
-        '🔵 <b>Total requests</b>',
+        '🔵 <b>总请求数</b>',
         `${totalUsage} / 100,000 (${totalReqPct}%)`,
         '',
         ''
     ].join('\n');
 
     if (totalReqPct > 80) {
-        text += '🔴 <b>WARNING:</b> Approaching limit!\n';
+        text += '🔴 <b>警告：</b>已接近用量上限！\n';
     } else {
-        text += '✅ All within limits';
+        text += '✅ 用量均在限额内';
     }
 
     return text;
@@ -279,7 +279,7 @@ async function handleCallback(cq: TgCallbackQuery, token: string, chatId: number
         case 'sub':
             await tgFetch(token, 'sendMessage', {
                 chat_id: chatId,
-                text: '🔗 <b>Get Config</b>\n\nChoose a config type:',
+                text: '🔗 <b>获取配置</b>\n\n请选择配置类型：',
                 parse_mode: 'HTML',
                 reply_markup: subKeyboard()
             });
@@ -288,7 +288,7 @@ async function handleCallback(cq: TgCallbackQuery, token: string, chatId: number
         case 'clients':
             await tgFetch(token, 'sendMessage', {
                 chat_id: chatId,
-                text: '📱 <b>Supported clients</b>\n\nChoose a client:',
+                text: '📱 <b>支持的客户端</b>\n\n请选择客户端：',
                 parse_mode: 'HTML',
                 reply_markup: clientsKeyboard()
             });
@@ -300,9 +300,9 @@ async function handleCallback(cq: TgCallbackQuery, token: string, chatId: number
             if (!result) {
                 await tgFetch(token, 'sendMessage', {
                     chat_id: chatId,
-                    text: '⚠️ Could not fetch usage data.',
+                    text: '⚠️ 无法获取用量数据。',
                     parse_mode: 'HTML',
-                    reply_markup: { inline_keyboard: [[{ text: '◀️ Back', callback_data: 'main' }]] }
+                    reply_markup: { inline_keyboard: [[{ text: '◀️ 返回', callback_data: 'main' }]] }
                 });
                 break;
             }
@@ -312,7 +312,7 @@ async function handleCallback(cq: TgCallbackQuery, token: string, chatId: number
                     chat_id: chatId,
                     text: result.error,
                     parse_mode: 'HTML',
-                    reply_markup: { inline_keyboard: [[{ text: '◀️ Back', callback_data: 'main' }]] }
+                    reply_markup: { inline_keyboard: [[{ text: '◀️ 返回', callback_data: 'main' }]] }
                 });
                 break;
             }
@@ -351,12 +351,12 @@ async function handleCallback(cq: TgCallbackQuery, token: string, chatId: number
 
                     const supportedList = appInfo.clients.map(a => `✅ ${a}`).join('\n');
                     const showUrl = wgClient ? '' : `<code>${clientUrl}</code>\n\n`;
-                    const caption = `💦 <b>${_project_} ${subscription.label}</b>\n\n${showUrl}<b>Supported apps:</b>\n\n${supportedList}`;
+                    const caption = `💦 <b>${_project_} ${subscription.label}</b>\n\n${showUrl}<b>支持的客户端：</b>\n\n${supportedList}`;
 
                     const isLast = index === subscription.categories.length - 1;
                     const backBtn = {
                         reply_markup: {
-                            inline_keyboard: [[{ text: '◀️ Back', callback_data: 'sub' }]]
+                            inline_keyboard: [[{ text: '◀️ 返回', callback_data: 'sub' }]]
                         }
                     };
 
@@ -396,10 +396,10 @@ async function handleCallback(cq: TgCallbackQuery, token: string, chatId: number
                 let text = [
                     `✅ <b>${client.name}</b>`,
                     `━━━━━━━━━━━━━━━━`,
-                    `📍 <b>Minimum requirement:</b> ${client.minVer}`,
-                    `🏚️ <b>Download source:</b> ${client.source}`,
+                    `📍 <b>最低版本要求：</b> ${client.minVer}`,
+                    `🏚️ <b>下载来源：</b> ${client.source}`,
                     '',
-                    `📥 <a href=\"${atob(client.b64Url)}\"><b>Get latest version</b></a>`,
+                    `📥 <a href=\"${atob(client.b64Url)}\"><b>下载最新版</b></a>`,
                     ''
                 ].join('\n');
 
@@ -408,7 +408,7 @@ async function handleCallback(cq: TgCallbackQuery, token: string, chatId: number
                     text: text,
                     parse_mode: 'HTML',
                     reply_markup: {
-                        inline_keyboard: [[{ text: '◀️ Back', callback_data: 'clients' }]]
+                        inline_keyboard: [[{ text: '◀️ 返回', callback_data: 'clients' }]]
                     }
                 });
             }
@@ -438,7 +438,7 @@ export async function handleTelegramWebhook(request: Request, env: Env): Promise
         if (data === 'main') {
             await tgFetch(botToken, 'sendMessage', {
                 chat_id: chatId,
-                text: `🤖 <b>${_project_} Panel Bot</b>\n\nChoose an option:`,
+                text: `🤖 <b>${_project_} 面板机器人</b>\n\n请选择功能：`,
                 parse_mode: 'HTML',
                 reply_markup: mainKeyboard()
             });
@@ -471,7 +471,7 @@ export async function handleTelegramWebhook(request: Request, env: Env): Promise
             case '/clients':
                 await tgFetch(botToken, 'sendMessage', {
                     chat_id: chatId,
-                    text: '📱 <b>Supported clients</b>\n\nChoose a client:',
+                    text: '📱 <b>支持的客户端</b>\n\n请选择客户端：',
                     parse_mode: 'HTML',
                     reply_markup: clientsKeyboard()
                 });
@@ -480,7 +480,7 @@ export async function handleTelegramWebhook(request: Request, env: Env): Promise
             case '/config':
                 await tgFetch(botToken, 'sendMessage', {
                     chat_id: chatId,
-                    text: '🔗 <b>Get Config</b>\n\nChoose a configuration type:',
+                    text: '🔗 <b>获取配置</b>\n\n请选择配置类型：',
                     parse_mode: 'HTML',
                     reply_markup: subKeyboard()
                 });
@@ -489,7 +489,7 @@ export async function handleTelegramWebhook(request: Request, env: Env): Promise
             default:
                 await tgFetch(botToken, 'sendMessage', {
                     chat_id: chatId,
-                    text: `🤖 <b>${_project_} Panel Bot</b>\n\nChoose an option:`,
+                    text: `🤖 <b>${_project_} 面板机器人</b>\n\n请选择功能：`,
                     parse_mode: 'HTML',
                     reply_markup: mainKeyboard()
                 });

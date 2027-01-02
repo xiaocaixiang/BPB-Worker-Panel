@@ -945,6 +945,17 @@ table tr:not(:last-child) {
     margin-bottom: 10px;
 }
 
+/* A short, always-visible explanation under a field. Not an error, so it stays quiet. */
+.field-note {
+    margin: 0;
+    width: 100%;
+    color: var(--color-text-secondary);
+    font-size: 0.78rem;
+    line-height: 1.6;
+    text-align: left;
+    opacity: 0.75;
+}
+
 .value-container {
     color: var(--color-text-primary);
     display: flex;

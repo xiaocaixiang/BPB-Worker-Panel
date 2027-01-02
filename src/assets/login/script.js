@@ -1,22 +1,23 @@
 document.getElementById('loginForm').addEventListener('submit', async (event) => {
     event.preventDefault();
-    const username = document.getElementById('username').value.trim().toLowerCase();
+    const passwordError = document.getElementById('passwordError');
     const password = document.getElementById('password').value.trim();
+    passwordError.textContent = '';
 
     try {
         const response = await fetch('./login/authenticate', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                username,
                 password
             })
         });
 
         const { success, status, message } = await response.json();
         if (!success) {
-            const passwordError = document.getElementById('passwordError');
-            passwordError.textContent = '⚠️ Wrong Credentials.';
+            passwordError.textContent = status === 401
+                ? '⚠️ 密码不正确，请重新输入。'
+                : '⚠️ 登录失败，请稍后重试。';
             throw new Error(`Login failed with status ${status}: ${message}`);
         }
 

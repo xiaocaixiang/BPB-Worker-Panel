@@ -177,7 +177,7 @@ interface ClientCategory {
 }
 
 export interface SubsCategory {
-    label: 'Normal' | 'Fragment' | 'Raw' | 'Warp' | 'Warp Pro';
+    label: '普通配置' | '分片配置' | 'Raw 原始配置' | 'Warp' | 'Warp Pro';
     categories: ClientCategory[];
 }
 

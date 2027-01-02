@@ -136,7 +136,7 @@ let warpAccounts: WarpAccount[] = [
 
 export const subscriptions: Subscription = {
     'normal': {
-        label: 'Normal',
+        label: '普通配置',
         categories: [
             { core: 'xray', clients: [`${_V2_}N(G)`, 'MahsaNG', 'Streisand'] },
             { core: 'sing-box', clients: ['sing-box', 'husi'] },
@@ -144,14 +144,14 @@ export const subscriptions: Subscription = {
         ]
     },
     'fragment': {
-        label: 'Fragment',
+        label: '分片配置',
         categories: [
             { core: 'xray', clients: [`${_V2_}N(G)`, 'MahsaNG', 'Streisand'] },
             { core: 'sing-box', clients: ['sing-box', 'husi'] },
         ]
     },
     'raw': {
-        label: 'Raw',
+        label: 'Raw 原始配置',
         categories: [
             { core: 'xray', clients: [`${_V2_}N(G)`, 'MahsaNG', 'Shadowrocket', 'Streisand', 'PassWall'] },
             { core: 'sing-box', clients: ['husi', 'NekoBox', 'Hiddify', 'Karing'] },
@@ -190,7 +190,7 @@ export const clients: Client[] = [
     { name: 'FlClash', minVer: '0.8.94', source: 'Github', b64Url: 'aHR0cHM6Ly9naXRodWIuY29tL2NoZW4wODIwOS9GbENsYXNoL3JlbGVhc2VzL2xhdGVzdA==' },
     { name: 'Stash', minVer: '3.4.1', source: 'App Store', b64Url: 'aHR0cHM6Ly9hcHBzLmFwcGxlLmNvbS91cy9hcHAvc3Rhc2gtcnVsZS1iYXNlZC1wcm94eS9pZDE1OTYwNjMzNDk=' },
     { name: 'Amnezia', minVer: '4.8.21.0', source: 'Github', b64Url: 'aHR0cHM6Ly9naXRodWIuY29tL2FtbmV6aWEtdnBuL2FtbmV6aWEtY2xpZW50L3JlbGVhc2VzL2xhdGVzdA==' },
-    { name: 'Wireguard', minVer: 'Stable', source: 'Official Website', b64Url: 'aHR0cHM6Ly93d3cud2lyZWd1YXJkLmNvbS9pbnN0YWxsLw==' },
+    { name: 'Wireguard', minVer: '稳定版', source: '官方网站', b64Url: 'aHR0cHM6Ly93d3cud2lyZWd1YXJkLmNvbS9pbnN0YWxsLw==' },
     { name: 'WG Tunnel', minVer: '5.1.0', source: 'Github', b64Url: 'aHR0cHM6Ly9naXRodWIuY29tL3dndHVubmVsL2FuZHJvaWQvcmVsZWFzZXMvbGF0ZXN0' },
 ];
 

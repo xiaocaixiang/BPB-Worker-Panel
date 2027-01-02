@@ -5,7 +5,7 @@
 // Run: node tests/e2e.mjs
 import { build } from 'esbuild';
 import { gzipSync } from 'zlib';
-import { mkdirSync, rmSync, writeFileSync } from 'fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { join, dirname as pathDirname } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import pkg from '../package.json' with { type: 'json' };
@@ -284,12 +284,15 @@ expect('settings API requires a session', settingsAnonymous.status === 401, Stri
 const saveAnonymous = await req('/' + SP + '/panel/update-settings', { method: 'PUT', ...asJson({ ports: [443] }) });
 expect('settings cannot be written anonymously', saveAnonymous.status === 401, String(saveAnonymous.status));
 
-// ---------- login ----------
-const firstPassword = await req('/' + SP + '/panel/reset-password', { method: 'POST', ...asJson({ username: 'owner@example.com', password: 'Test-Pass-123' }) });
-expect('first password can be set with the account email', firstPassword.status === 200 && firstPassword.json().success === true, firstPassword.status + ' ' + firstPassword.body.slice(0, 120));
+// ---------- first run: the panel is claimed with a password, not with an account email ----------
+const weakPassword = await req('/' + SP + '/panel/reset-password', { method: 'POST', ...asJson({ password: 'weak' }) });
+expect('a weak first password is rejected', weakPassword.status === 400, String(weakPassword.status));
 
-const wrongUser = await req('/' + SP + '/panel/reset-password', { method: 'POST', ...asJson({ username: 'attacker@example.com', password: 'x' }) });
-expect('password reset cannot be reused by another account', wrongUser.status === 401, String(wrongUser.status));
+const firstPassword = await req('/' + SP + '/panel/reset-password', { method: 'POST', ...asJson({ password: 'Test-Pass-123' }) });
+expect('first password can be set without any account email', firstPassword.status === 200 && firstPassword.json().success === true, firstPassword.status + ' ' + firstPassword.body.slice(0, 120));
+
+const noSessionReset = await req('/' + SP + '/panel/reset-password', { method: 'POST', ...asJson({ username: 'attacker@example.com', password: 'Test-Pass-456' }) });
+expect('password can not be changed without a session', noSessionReset.status === 401, String(noSessionReset.status));
 
 const panelLocked = await req('/' + SP + '/panel');
 expect('panel needs a session once a password exists', panelLocked.status === 302 && String(panelLocked.location).endsWith('/' + SP + '/login'), String(panelLocked.status));
@@ -297,11 +300,14 @@ expect('panel needs a session once a password exists', panelLocked.status === 30
 const loginPage = await req('/' + SP + '/login');
 expect('login page renders', loginPage.status === 200 && loginPage.body.includes('LOGIN PAGE OK'), String(loginPage.status));
 
-const badLogin = await req('/' + SP + '/login/authenticate', { method: 'POST', ...asJson({ username: 'owner@example.com', password: 'nope' }) });
+const badLogin = await req('/' + SP + '/login/authenticate', { method: 'POST', ...asJson({ password: 'nope' }) });
 expect('wrong credentials are rejected', badLogin.status === 401, String(badLogin.status));
 
-const goodLogin = await req('/' + SP + '/login/authenticate', { method: 'POST', ...asJson({ username: 'owner@example.com', password: 'Test-Pass-123' }) });
-expect('credentials issue a session cookie', goodLogin.status === 200 && cookie.startsWith('jwtToken='), goodLogin.status + ' ' + cookie.slice(0, 24));
+const goodLogin = await req('/' + SP + '/login/authenticate', { method: 'POST', ...asJson({ password: 'Test-Pass-123' }) });
+expect('the password alone issues a session cookie', goodLogin.status === 200 && cookie.startsWith('jwtToken='), goodLogin.status + ' ' + cookie.slice(0, 24));
+
+const staleEmailLogin = await req('/' + SP + '/login/authenticate', { method: 'POST', ...asJson({ username: 'attacker@example.com', password: 'Test-Pass-123' }) });
+expect('an account email left in the login body is ignored', staleEmailLogin.status === 200, String(staleEmailLogin.status));
 
 const panelAuthed = await req('/' + SP + '/panel');
 expect('panel renders with the session', panelAuthed.status === 200 && panelAuthed.body.includes('PANEL PAGE OK'), String(panelAuthed.status));
@@ -629,6 +635,30 @@ expect('logout clears the session', logout.status === 200 && String(logout.locat
 
 const afterLogout = await req('/' + SP + '/panel/settings');
 expect('session really stops working after logout', afterLogout.status === 401, String(afterLogout.status));
+
+// ---------- the shipped front-end copy ----------
+// The pages ship inside the worker as gzip constants, so their sources are read straight from disk.
+const asset = (rel) => readFileSync(join(__dirname, '..', 'src', 'assets', rel), 'utf8');
+const loginHtml = asset('login/index.html');
+expect('the login page is chinese and only asks for the password',
+    loginHtml.includes('lang="zh-CN"') && loginHtml.includes('面板密码') && !loginHtml.includes('Cloudflare Email'),
+    loginHtml.slice(0, 80));
+expect('the login script posts the password only', !asset('login/script.js').includes('username'), asset('login/script.js').slice(0, 80));
+const panelHtml = asset('panel/index.html');
+expect('the panel page is chinese and no longer collects an account email',
+    panelHtml.includes('lang="zh-CN"') && panelHtml.includes('代理设置') && !panelHtml.includes('usernameContainer'),
+    panelHtml.slice(0, 80));
+const panelScript = asset('panel/script.js');
+expect('the first-run password form posts the password only',
+    panelScript.includes('设置密码') && !panelScript.includes('username'),
+    panelScript.slice(0, 80));
+expect('the error and proxy-ip pages are chinese too',
+    asset('error/index.html').includes('出错了') && asset('proxy-ip/index.html').includes('lang="zh-CN"'),
+    asset('error/index.html').slice(0, 80));
+const settingsSource = readFileSync(join(__dirname, '..', 'src', 'settings', 'settings.ts'), 'utf8');
+expect('the subscription tabs carry chinese labels',
+    settingsSource.includes("label: '普通配置'") && settingsSource.includes("label: 'Raw 原始配置'"),
+    settingsSource.slice(0, 80));
 
 console.log('');
 console.log(passed + ' checks passed, ' + failures.length + ' failed');

@@ -13,7 +13,7 @@ async function loadGeoData() {
 
         if (!body.length) {
             const cell = elm('td', {
-                textContent: 'Failed to get Proxy IPs',
+                textContent: '获取代理 IP 列表失败',
                 colSpan: '5'
             });
             const row = elm('tr', {}, [cell]);
@@ -28,9 +28,9 @@ async function loadGeoData() {
         body.forEach((item, index) => {
             const indexCell = elm('td', { textContent: String(index + 1) });
 
-            const copyIcon = createIcon('content_copy', 'Copy to clipboard');
+            const copyIcon = createIcon('content_copy', '复制到剪贴板');
             const ipText = document.createTextNode(` ${item.ip || '-'}`);
-            const testIcon = createIcon('flash_on', 'Test IP');
+            const testIcon = createIcon('flash_on', '测试连通性与延迟');
             const ipCell = elm('td', {}, [copyIcon, ipText, testIcon]);
 
             const healthRateCell = elm('td', { textContent: '-' });
@@ -50,7 +50,7 @@ async function loadGeoData() {
         });
 
     } catch (err) {
-        const cell = elm('td', { colSpan: '5', textContent: `Error: ${err.message}` });
+        const cell = elm('td', { colSpan: '5', textContent: `出错：${err.message}` });
         const row = elm('tr', {}, [cell]);
         tableBody.innerHTML = '';
         tableBody.appendChild(row);
@@ -60,7 +60,7 @@ async function loadGeoData() {
 
 function copyToClipboard(text) {
     navigator.clipboard.writeText(text)
-        .then(() => alert('✅ Copied to clipboard:\n\n' + text))
+        .then(() => alert('✅ 已复制到剪贴板：\n\n' + text))
         .catch(error => console.error('Failed to copy:', error));
 }
 
